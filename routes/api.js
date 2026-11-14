@@ -196,4 +196,40 @@ router.get('/quotes/track/:reference', (req, res) => {
   });
 });
 
+// ════════════════════════════════════════
+//  GEMINI AI CHAT PROXY (keeps API key server-side)
+// ════════════════════════════════════════
+
+router.post('/chat', async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({ error: 'Gemini API key not configured.' });
+  }
+
+  const { messages, systemPrompt } = req.body;
+  if (!messages || !messages.length) {
+    return res.status(400).json({ error: 'Messages are required.' });
+  }
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+          contents: messages,
+          generationConfig: { maxOutputTokens: 256, temperature: 0.7 },
+        }),
+      }
+    );
+
+    const data = await response.json();
+    res.json(data);
+  } catch (err) {
+    res.status(502).json({ error: 'Failed to reach Gemini API.' });
+  }
+});
+
 module.exports = router;
