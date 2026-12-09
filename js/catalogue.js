@@ -15,15 +15,17 @@
     categories.forEach(function (cat) {
       var btn = document.createElement('button');
       btn.className = 'cat-btn';
+      btn.setAttribute('aria-pressed', 'false');
       btn.dataset.category = cat.slug;
       btn.textContent = cat.icon + ' ' + cat.name;
       container.appendChild(btn);
     });
 
     container.addEventListener('click', function (e) {
-      if (!e.target.classList.contains('cat-btn')) return;
-      container.querySelectorAll('.cat-btn').forEach(function (b) { b.classList.remove('active'); });
+      if (!e.target.classList.contains('cat-btn') || e.target.classList.contains('active')) return;
+      container.querySelectorAll('.cat-btn.active').forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
       e.target.classList.add('active');
+      e.target.setAttribute('aria-pressed', 'true');
       currentCategory = e.target.dataset.category || '';
       filterProducts();
     });
@@ -49,13 +51,16 @@
 
   function renderProducts(products) {
     var grid = document.getElementById('productsGrid');
+    document.getElementById('resultCount').textContent = products.length + (products.length === 1 ? ' product' : ' products');
     if (!products.length) {
       grid.innerHTML = '<div class="loading">No products match your search.</div>';
       return;
     }
 
     grid.innerHTML = products.map(function (p) {
+      var category = categories.find(function (c) { return c.slug === p.category_slug; });
       return '<div class="product-card">' +
+        '<a href="product.html?slug=' + encodeURIComponent(p.slug) + '" class="card-image" aria-label="View ' + escAttr(p.name) + '"><span class="card-image-icon" aria-hidden="true">' + (category ? category.icon : '📦') + '</span></a>' +
         '<div class="card-cat">' + escHtml(p.category_name) + '</div>' +
         '<h3>' + escHtml(p.name) + '</h3>' +
         '<div class="card-desc">' + escHtml(p.short_description || '') + '</div>' +

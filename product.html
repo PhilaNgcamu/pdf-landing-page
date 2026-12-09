@@ -22,7 +22,11 @@
       <a href="index.html" class="logo">
         <img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44"/>
       </a>
-      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <a class="nav-basket" href="basket.html">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2 11H5L3 9Zm4 0 4-6m6 6-4-6M9 13v3m6-3v3"/></svg>
+        <span class="sr-only">Quote basket, items:</span><span data-basket-count>0</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
       <ul class="nav-links" id="navLinks">
         <li><a href="index.html">Home</a></li>
         <li><a href="catalogue.html">Products</a></li>

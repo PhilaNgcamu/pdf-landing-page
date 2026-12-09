@@ -45,7 +45,7 @@
       ? '<div class="product-image has-photo"><img id="mainImage" src="' + esc(images[0]) + '" alt="' + esc(product.name) + '"/></div>' +
         (images.length > 1
           ? '<div class="product-thumbs">' + images.slice(0, 8).map(function (src, i) {
-              return '<button type="button" class="thumb' + (i === 0 ? ' active' : '') + '" data-src="' + esc(src) + '"><img src="' + esc(src) + '" alt="" loading="lazy"/></button>';
+              return '<button type="button" aria-label="Show product photo ' + (i + 1) + '" aria-pressed="' + (i === 0) + '" class="thumb' + (i === 0 ? ' active' : '') + '" data-src="' + esc(src) + '"><img src="' + esc(src) + '" alt="" loading="lazy"/></button>';
             }).join('') + '</div>'
           : '')
       : '<div class="product-image">' + (categoryIcons[product.category_slug] || '📦') + '</div>';
@@ -63,7 +63,7 @@
         selectHtml('optBranding', 'Branding Method', 'Select method', product.branding_methods) +
         '<p class="stock-note" id="stockNote" aria-live="polite"></p>' +
         '<div class="option-group"><label for="optQty">Quantity</label><input type="number" id="optQty" min="' + product.min_quantity + '" value="' + product.min_quantity + '"/></div>' +
-        '<div class="option-group"><label for="optNotes">Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc." style="width:100%;max-width:300px;padding:.6rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-family:inherit;font-size:.9rem"></textarea></div>' +
+        '<div class="option-group"><label for="optNotes">Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc."></textarea></div>' +
         '<p class="form-error" id="optionError" role="alert"></p>' +
         '<button class="btn btn-primary btn-lg add-to-basket-btn" id="addToBasketBtn">Add to Quote Basket</button>' +
         (product.branding_guide_url ? '<p style="margin-top:1rem;font-size:.85rem"><a href="' + esc(product.branding_guide_url) + '" target="_blank" rel="noopener" style="color:#16a34a;font-weight:600">Download branding guide</a></p>' : '') +
@@ -103,9 +103,26 @@
       else { note.textContent = 'Currently out of stock. Request a quote and we will confirm lead times.'; note.className = 'stock-note out-of-stock'; }
     }
 
+    var pendingPhoto = 0;
     function setMainImage(src) {
+      var request = ++pendingPhoto;
       var img = document.getElementById('mainImage');
-      if (img) img.src = src;
+      if (!img || img.getAttribute('src') === src) return;
+      var next = new Image();
+      next.alt = img.alt;
+      next.id = img.id;
+      next.onload = function () {
+        if (request !== pendingPhoto) return;
+        // Only swap once the new photo is available; keep the old one on failure.
+        img.replaceWith(next);
+        next.classList.add('store-enter');
+        document.querySelectorAll('.product-thumbs .thumb').forEach(function (b) {
+          var selected = b.dataset.src === src;
+          b.classList.toggle('active', selected);
+          b.setAttribute('aria-pressed', String(selected));
+        });
+      };
+      next.src = src;
     }
 
     if (colourSel) colourSel.addEventListener('change', refreshVariant);
@@ -114,8 +131,6 @@
 
     document.querySelectorAll('.product-thumbs .thumb').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        document.querySelectorAll('.product-thumbs .thumb').forEach(function (b) { b.classList.remove('active'); });
-        btn.classList.add('active');
         setMainImage(btn.dataset.src);
       });
     });

@@ -21,7 +21,11 @@
       <a href="/" class="logo">
         <img class="logo-img" src="/assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44"/>
       </a>
-      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <a class="nav-basket" href="/basket.html">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2 11H5L3 9Zm4 0 4-6m6 6-4-6M9 13v3m6-3v3"/></svg>
+        <span class="sr-only">Quote basket, items:</span><span data-basket-count>0</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
       <ul class="nav-links" id="navLinks">
         <li><a href="/">Home</a></li>
         <li><a href="/catalogue.html" style="color:#16A34A">Products</a></li>
@@ -44,10 +48,10 @@
     <div class="container">
       <div class="catalogue-controls">
         <div class="search-box">
-          <input type="text" id="searchInput" placeholder="Search products…"/>
+          <input type="search" aria-label="Search products" id="searchInput" placeholder="Search products…"/>
         </div>
         <div class="category-filters" id="categoryFilters">
-          <button class="cat-btn active" data-category="">All Products</button>
+          <button class="cat-btn active" aria-pressed="true" data-category="">All Products</button>
         </div>
       </div>
 

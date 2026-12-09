@@ -30,34 +30,29 @@ window.TGContact = {
   window.addEventListener('scroll', handleScroll, { passive: true });
   handleScroll();
 
-  // Mobile menu toggle
-  toggle.addEventListener('click', function () {
-    const isOpen = links.classList.toggle('open');
-    toggle.classList.toggle('active', isOpen);
-    toggle.setAttribute('aria-expanded', isOpen);
-    document.body.style.overflow = isOpen ? 'hidden' : '';
-  });
-
-  // Close mobile menu on link click
-  links.querySelectorAll('a').forEach(function (link) {
-    link.addEventListener('click', function () {
-      links.classList.remove('open');
-      toggle.classList.remove('active');
-      toggle.setAttribute('aria-expanded', 'false');
-      document.body.style.overflow = '';
-    });
-  });
-
-  // Close mobile menu on outside click
-  document.addEventListener('click', function (e) {
-    if (links.classList.contains('open') &&
-        !links.contains(e.target) &&
-        !toggle.contains(e.target)) {
-      links.classList.remove('open');
-      toggle.classList.remove('active');
-      toggle.setAttribute('aria-expanded', 'false');
-      document.body.style.overflow = '';
+  const compact = window.matchMedia('(max-width: 960px)');
+  function setMenu(open) {
+    links.classList.toggle('open', open);
+    links.inert = compact.matches && !open;
+    toggle.classList.toggle('active', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  setMenu(false);
+  toggle.addEventListener('click', function () { setMenu(!links.classList.contains('open')); });
+  compact.addEventListener('change', function () { setMenu(false); });
+  window.addEventListener('pageshow', function () { setMenu(false); });
+  links.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && links.classList.contains('open')) {
+      setMenu(false);
+      toggle.focus();
     }
+  });
+  navbar.addEventListener('focusout', function (e) {
+    if (e.relatedTarget && !navbar.contains(e.relatedTarget)) setMenu(false);
+  });
+  document.addEventListener('click', function (e) {
+    if (!navbar.contains(e.target) && links.classList.contains('open')) setMenu(false);
   });
 
   // Homepage quote form — data-mode="api" posts to the server, otherwise it opens WhatsApp
@@ -115,26 +110,19 @@ window.TGContact = {
   }
 
   // Scroll-reveal animation
-  if ('IntersectionObserver' in window) {
+  if ('IntersectionObserver' in window && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
     var reveals = document.querySelectorAll(
       '.feature-card, .step, .testimonial-card, .why-card, .section-header, .quote-form, .contact-item, .find-us-grid'
     );
 
-    reveals.forEach(function (el) {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(30px)';
-      el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
-    });
-
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (entry.isIntersecting) {
-          entry.target.style.opacity = '1';
-          entry.target.style.transform = 'translateY(0)';
+          entry.target.classList.add('store-enter');
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+    }, { rootMargin: '24px 0px' });
 
     reveals.forEach(function (el) { observer.observe(el); });
   }

@@ -37,15 +37,23 @@
       return this.getItems().length;
     },
 
-    updateCount: function () {
-      var countEls = document.querySelectorAll('#basketCount');
+    updateCount: function (animate) {
+      var countEls = document.querySelectorAll('#basketCount, [data-basket-count]');
       var c = this.count();
-      countEls.forEach(function (el) { el.textContent = c; });
+      countEls.forEach(function (el) {
+        if (el.textContent === String(c)) return;
+        el.textContent = c;
+        if (animate !== false && el.hasAttribute('data-basket-count') && el.animate &&
+            window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], 220);
+        }
+      });
     }
   };
 
-  // Update count on load
-  document.addEventListener('DOMContentLoaded', function () {
-    window.TGBasket.updateCount();
-  });
+  // Restore the current count even when navigating back to a cached catalogue.
+  function syncCount() { window.TGBasket.updateCount(false); }
+  syncCount();
+  window.addEventListener('pageshow', syncCount);
+  window.addEventListener('storage', syncCount);
 })();

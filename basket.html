@@ -21,7 +21,11 @@
       <a href="index.html" class="logo">
         <img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44"/>
       </a>
-      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <a class="nav-basket" href="basket.html">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2 11H5L3 9Zm4 0 4-6m6 6-4-6M9 13v3m6-3v3"/></svg>
+        <span class="sr-only">Quote basket, items:</span><span data-basket-count>0</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
       <ul class="nav-links" id="navLinks">
         <li><a href="index.html">Home</a></li>
         <li><a href="catalogue.html">Products</a></li>
@@ -64,31 +68,31 @@
               <p style="font-size:.9rem;color:#6b7280;margin-bottom:1.5rem">Fill in your details and we'll send you a quotation — completely free, no obligation.</p>
               <form id="quoteForm">
                 <div class="form-group">
-                  <label>Full Name *</label>
+                  <label for="custName">Full Name *</label>
                   <input type="text" id="custName" required/>
                 </div>
                 <div class="form-group">
-                  <label>Email Address *</label>
+                  <label for="custEmail">Email Address *</label>
                   <input type="email" id="custEmail" required/>
                 </div>
                 <div class="form-group">
-                  <label>Phone Number</label>
+                  <label for="custPhone">Phone Number</label>
                   <input type="tel" id="custPhone"/>
                 </div>
                 <div class="form-group">
-                  <label>Company Name</label>
+                  <label for="custCompany">Company Name</label>
                   <input type="text" id="custCompany"/>
                 </div>
                 <div class="form-group">
-                  <label>Delivery Address</label>
+                  <label for="custAddress">Delivery Address</label>
                   <textarea id="custAddress" rows="2" placeholder="Street address, city, postal code"></textarea>
                 </div>
                 <div class="form-group">
-                  <label>Required By (date)</label>
+                  <label for="custDate">Required By (date)</label>
                   <input type="date" id="custDate"/>
                 </div>
                 <div class="form-group">
-                  <label>Additional Notes</label>
+                  <label for="custNotes">Additional Notes</label>
                   <textarea id="custNotes" rows="3" placeholder="Any special requirements or questions…"></textarea>
                 </div>
                 <button type="submit" class="btn btn-primary btn-lg" style="width:100%" id="submitBtn" value="whatsapp">Send Quote Request on WhatsApp</button>

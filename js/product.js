@@ -47,7 +47,7 @@
         (product.min_quantity > 1 ? '<p style="font-size:.85rem;color:#6b7280;margin-bottom:1rem">Minimum quantity: ' + product.min_quantity + '</p>' : '') +
         colourOptions + sizeOptions + brandingOptions +
         '<div class="option-group"><label>Quantity</label><input type="number" id="optQty" min="' + product.min_quantity + '" value="' + product.min_quantity + '"/></div>' +
-        '<div class="option-group"><label>Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc." style="width:100%;max-width:300px;padding:.6rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-family:inherit;font-size:.9rem"></textarea></div>' +
+        '<div class="option-group"><label for="optNotes">Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc."></textarea></div>' +
         '<button class="btn btn-primary btn-lg add-to-basket-btn" id="addToBasketBtn">Add to Quote Basket</button>' +
       '</div>';
 

@@ -75,11 +75,11 @@
     var widget = document.createElement('div');
     widget.id = 'tg-chat-widget';
     widget.innerHTML =
-      '<button id="tgChatToggle" aria-label="Chat with us">' +
+      '<button id="tgChatToggle" aria-label="Chat with us" aria-controls="tgChatPanel" aria-expanded="false">' +
         '<span class="chat-icon">💬</span>' +
         '<span class="chat-close" style="display:none">✕</span>' +
       '</button>' +
-      '<div id="tgChatPanel" class="chat-panel">' +
+      '<div id="tgChatPanel" class="chat-panel" inert>' +
         '<div class="chat-header">' +
           '<div class="chat-header-info">' +
             '<strong>🌳 Tree Grows Assistant</strong>' +
@@ -103,11 +103,11 @@
   function injectStyles() {
     var s = document.createElement('style');
     s.textContent =
-      '#tg-chat-widget{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;font-family:"Inter",system-ui,sans-serif}' +
+      '#tg-chat-widget{position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));right:1rem;z-index:900;font-family:"Inter",system-ui,sans-serif}' +
       '#tgChatToggle{width:60px;height:60px;border-radius:50%;background:#16a34a;color:#fff;border:none;cursor:pointer;font-size:1.5rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(22,163,74,.4);transition:transform .2s,box-shadow .2s}' +
       '#tgChatToggle:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(22,163,74,.5)}' +
-      '.chat-panel{display:none;position:absolute;bottom:76px;right:0;width:370px;max-width:calc(100vw - 2rem);height:500px;max-height:calc(100vh - 8rem);background:#fff;border-radius:1rem;box-shadow:0 12px 48px rgba(0,0,0,.18);flex-direction:column;overflow:hidden}' +
-      '.chat-panel.open{display:flex}' +
+      '.chat-panel{display:flex;visibility:hidden;opacity:0;transform:translateY(8px);transition:transform .2s,opacity .18s,visibility 0s .2s;position:absolute;bottom:76px;right:0;width:370px;max-width:calc(100vw - 2rem);height:500px;max-height:calc(100vh - 10rem);max-height:calc(100dvh - 10rem);background:#fff;border-radius:1rem;box-shadow:0 12px 48px rgba(0,0,0,.18);flex-direction:column;overflow:hidden}' +
+      '.chat-panel.open{visibility:visible;opacity:1;transform:none;transition-delay:0s}' +
       '.chat-header{background:#16a34a;color:#fff;padding:1rem 1.25rem}' +
       '.chat-header-info{display:flex;flex-direction:column}.chat-header-info strong{font-size:.95rem}.chat-header-info span{font-size:.75rem;opacity:.8}' +
       '.chat-messages{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.75rem}' +
@@ -121,7 +121,7 @@
       '.chat-input input:focus{border-color:#16a34a}' +
       '.chat-input button{background:#16a34a;color:#fff;border:none;border-radius:.5rem;width:40px;cursor:pointer;font-size:1rem;transition:background .2s}' +
       '.chat-input button:hover{background:#15803d}.chat-input button:disabled{background:#94a3b8;cursor:not-allowed}' +
-      '@media(max-width:480px){.chat-panel{width:calc(100vw - 1.5rem);right:-.5rem;bottom:70px;height:calc(100vh - 6rem)}}';
+      '@media(max-width:768px){#tgChatToggle{width:48px;height:48px}.chat-panel{bottom:56px}.chat-input input{min-width:0;font-size:1rem}.chat-input button{min-width:44px;min-height:44px}.msg-bubble{overflow-wrap:anywhere}}';
     document.head.appendChild(s);
   }
 
@@ -133,12 +133,21 @@
     var iconOpen = toggle.querySelector('.chat-icon');
     var iconClose = toggle.querySelector('.chat-close');
 
-    toggle.addEventListener('click', function () {
-      isOpen = !isOpen;
+    function setOpen(open) {
+      isOpen = open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close chat' : 'Chat with us');
+      panel.inert = !open;
       panel.classList.toggle('open', isOpen);
       iconOpen.style.display = isOpen ? 'none' : '';
       iconClose.style.display = isOpen ? '' : 'none';
       if (isOpen) input.focus();
+    }
+    toggle.addEventListener('click', function () { setOpen(!isOpen); });
+    document.getElementById('tg-chat-widget').addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !isOpen) return;
+      setOpen(false);
+      toggle.focus();
     });
 
     form.addEventListener('submit', function (e) {

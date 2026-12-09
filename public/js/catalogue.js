@@ -3,7 +3,7 @@
   'use strict';
 
   var PAGE_SIZE = 24;
-  var state = { category: '', search: '', page: 1, total: 0, loaded: 0, requestId: 0 };
+  var state = { category: '', search: '', page: 0, total: 0, loaded: 0, requestId: 0 };
   var searchTimeout = null;
 
   var grid = document.getElementById('productsGrid');
@@ -23,26 +23,31 @@
   loadProducts(true);
 
   function loadProducts(reset) {
-    if (reset) {
-      state.page = 1;
-      state.loaded = 0;
-      grid.innerHTML = '<div class="loading">Loading products…</div>';
-    }
+    // Keep the existing cards in place while filtering so the page doesn't jump.
+    var page = reset ? 1 : state.page + 1;
+    grid.setAttribute('aria-busy', 'true');
     var requestId = ++state.requestId;
-    var params = new URLSearchParams({ page: state.page, limit: PAGE_SIZE });
+    var params = new URLSearchParams({ page: page, limit: PAGE_SIZE });
     if (state.category) params.set('category', state.category);
     if (state.search) params.set('search', state.search);
 
     loadMoreBtn.disabled = true;
+    var total;
     fetch('/api/products?' + params.toString())
       .then(function (r) {
         if (!r.ok) throw new Error();
-        state.total = parseInt(r.headers.get('X-Total-Count'), 10) || 0;
+        total = parseInt(r.headers.get('X-Total-Count'), 10) || 0;
         return r.json();
       })
       .then(function (products) {
         if (requestId !== state.requestId) return;
-        if (reset) grid.innerHTML = '';
+        grid.setAttribute('aria-busy', 'false');
+        state.total = total;
+        state.page = page;
+        if (reset) {
+          grid.innerHTML = '';
+          state.loaded = 0;
+        }
         if (!products.length && state.loaded === 0) {
           grid.innerHTML = '<div class="loading">No products match your search.</div>';
         }
@@ -52,8 +57,15 @@
       })
       .catch(function () {
         if (requestId !== state.requestId) return;
-        grid.innerHTML = '<div class="loading">Unable to load products. Please try again later.</div>';
-        loadMoreBtn.hidden = true;
+        grid.setAttribute('aria-busy', 'false');
+        if (reset) {
+          resultCount.textContent = '';
+          grid.innerHTML = '<div class="loading">Unable to load products. Please try again later.</div>';
+          loadMoreBtn.hidden = true;
+        } else {
+          resultCount.textContent = 'Could not load more products. Tap Load More to retry.';
+          loadMoreBtn.disabled = false;
+        }
       });
   }
 
@@ -66,7 +78,6 @@
   }
 
   loadMoreBtn.addEventListener('click', function () {
-    state.page++;
     loadProducts(false);
   });
 
@@ -75,6 +86,7 @@
     categories.forEach(function (cat) {
       var btn = document.createElement('button');
       btn.className = 'cat-btn';
+      btn.setAttribute('aria-pressed', 'false');
       btn.dataset.category = cat.slug;
       btn.textContent = (cat.icon ? cat.icon + ' ' : '') + cat.name;
       container.appendChild(btn);
@@ -82,9 +94,10 @@
   }
 
   document.getElementById('categoryFilters').addEventListener('click', function (e) {
-    if (!e.target.classList.contains('cat-btn')) return;
-    this.querySelectorAll('.cat-btn').forEach(function (b) { b.classList.remove('active'); });
+    if (!e.target.classList.contains('cat-btn') || e.target.classList.contains('active')) return;
+    this.querySelectorAll('.cat-btn.active').forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
     e.target.classList.add('active');
+    e.target.setAttribute('aria-pressed', 'true');
     state.category = e.target.dataset.category || '';
     loadProducts(true);
   });
