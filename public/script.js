@@ -1,5 +1,21 @@
 // Tree Grows Ltd — Landing Page Scripts
 
+window.TGContact = {
+  whatsappNumber: '27671625266',
+  whatsappDisplay: '067 162 5266',
+  email: 'treegrowsltd@gmail.com',
+  whatsappUrl: function (text) {
+    return 'https://wa.me/' + this.whatsappNumber + (text ? '?text=' + encodeURIComponent(text) : '');
+  },
+  // Must be called directly from a click/submit handler so the new tab isn't blocked
+  openWhatsApp: function (text) {
+    var url = this.whatsappUrl(text);
+    var win = window.open(url, '_blank');
+    if (win) win.opener = null;
+    else window.location.href = url;
+  },
+};
+
 (function () {
   'use strict';
 
@@ -44,20 +60,64 @@
     }
   });
 
-  // Quote form submission
-  var quoteForm = document.getElementById('quoteForm');
-  if (quoteForm) {
-    quoteForm.addEventListener('submit', function (e) {
+  // Homepage quote form — data-mode="api" posts to the server, otherwise it opens WhatsApp
+  var contactForm = document.getElementById('contactForm');
+  if (contactForm) {
+    var statusEl = document.getElementById('contactStatus');
+    var setStatus = function (text) { if (statusEl) statusEl.textContent = text; };
+
+    contactForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      alert('Thank you! Your quote request has been submitted. We will get back to you within 24 hours.');
-      quoteForm.reset();
+      var data = new FormData(contactForm);
+      var field = function (name) { return String(data.get(name) || '').trim(); };
+      var enquiry = {
+        name: field('name'), email: field('email'), phone: field('phone'),
+        category: field('category') || 'General enquiry', details: field('details'),
+      };
+
+      if (contactForm.dataset.mode !== 'api') {
+        window.TGContact.openWhatsApp(
+          'Hi Tree Grows, I would like a quote.\n\n' +
+          'Name: ' + enquiry.name + '\nEmail: ' + enquiry.email +
+          (enquiry.phone ? '\nPhone: ' + enquiry.phone : '') +
+          '\nCategory: ' + enquiry.category +
+          (enquiry.details ? '\n\nDetails: ' + enquiry.details : '')
+        );
+        setStatus('WhatsApp is opening with your request. Just press send!');
+        contactForm.reset();
+        return;
+      }
+
+      var btn = contactForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus('Sending your request…');
+
+      fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer: { name: enquiry.name, email: enquiry.email, phone: enquiry.phone || null },
+          items: [{ product_name: 'Enquiry: ' + enquiry.category, quantity: 1, notes: enquiry.details || null }],
+          notes: enquiry.details || null,
+        }),
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res.success) throw new Error(res.error || 'failed');
+          setStatus('Thank you! Your reference is ' + res.reference + '. We will be in touch within 24 hours.');
+          contactForm.reset();
+        })
+        .catch(function () {
+          setStatus('Sorry, we could not send that. Please WhatsApp us on ' + window.TGContact.whatsappDisplay + '.');
+        })
+        .then(function () { btn.disabled = false; });
     });
   }
 
   // Scroll-reveal animation
   if ('IntersectionObserver' in window) {
     var reveals = document.querySelectorAll(
-      '.feature-card, .step, .testimonial-card, .why-card, .section-header, .quote-form'
+      '.feature-card, .step, .testimonial-card, .why-card, .section-header, .quote-form, .contact-item, .find-us-grid'
     );
 
     reveals.forEach(function (el) {

@@ -7,7 +7,12 @@
     "start": "node server.js",
     "dev": "node server.js",
     "seed": "node database/seed.js",
-    "setup": "npm install && node database/seed.js"
+    "setup": "npm install && node database/seed.js",
+    "amrod:check": "node scripts/integrations.js amrod-check",
+    "amrod:sync": "node scripts/integrations.js amrod-sync",
+    "amrod:stock": "node scripts/integrations.js amrod-stock",
+    "odoo:check": "node scripts/integrations.js odoo-check",
+    "odoo:push": "node scripts/integrations.js odoo-push"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

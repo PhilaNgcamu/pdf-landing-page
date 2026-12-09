@@ -9,6 +9,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const { createDatabase } = require('./database/setup');
+const scheduler = require('./services/scheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -74,6 +75,7 @@ app.set('views', path.join(__dirname, 'views'));
 
 // ── Static Files ──
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: '7d' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ── Routes ──
@@ -107,6 +109,7 @@ app.listen(PORT, () => {
   console.log(`\n🌳 Tree Grows Ltd server running at http://localhost:${PORT}`);
   console.log(`   Admin panel: http://localhost:${PORT}/admin`);
   console.log(`   API: http://localhost:${PORT}/api\n`);
+  scheduler.start(db);
 });
 
 // Graceful shutdown

@@ -6,6 +6,10 @@
   <title>Product Catalogue — Tree Grows Ltd</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="icon" type="image/svg+xml" href="assets/img/treegrows-mark.svg"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"/>
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"/>
+  <meta name="theme-color" content="#16A34A"/>
   <link rel="stylesheet" href="style.css"/>
   <link rel="stylesheet" href="css/pages.css"/>
   <script src="js/data.js"></script>
@@ -16,8 +20,7 @@
   <nav class="navbar" id="navbar">
     <div class="container nav-container">
       <a href="index.html" class="logo">
-        <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="8" fill="#16A34A"/><path d="M20 6 L28 16 H24 L30 24 H10 L16 16 H12 Z" fill="#fff" opacity=".95"/><rect x="18" y="24" width="4" height="6" rx="1" fill="#fff" opacity=".8"/></svg>
-        <span class="logo-text">Tree <span class="accent">Grows</span></span>
+        <img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44"/>
       </a>
       <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
       <ul class="nav-links" id="navLinks">
@@ -55,9 +58,17 @@
     </div>
   </section>
 
-  <footer class="footer">
+  <footer class="footer footer-compact">
+    <div class="container footer-compact-row">
+      <a href="index.html" class="logo"><img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44" loading="lazy"/></a>
+      <address class="footer-address">7467 Phase 2 Khedive Street, Braamfischerville,<br/>Johannesburg, Gauteng, 1875</address>
+      <div class="footer-contact-links">
+        <a href="https://wa.me/27671625266" target="_blank" rel="noopener">WhatsApp: 067 162 5266</a>
+        <a href="mailto:treegrowsltd@gmail.com">treegrowsltd@gmail.com</a>
+      </div>
+    </div>
     <div class="container footer-bottom">
-      <p>&copy; 2026 Tree Grows Ltd. All rights reserved.</p>
+      <p>&copy; 2026 Tree Grows (Pty) Ltd &middot; Reg. No. 2019/017418/07 &middot; All rights reserved.</p>
     </div>
   </footer>
 

@@ -8,6 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="assets/img/treegrows-mark.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+  <meta name="theme-color" content="#16A34A" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,12 +20,7 @@
   <nav class="navbar" id="navbar">
     <div class="container nav-container">
       <a href="#" class="logo" aria-label="Tree Grows home">
-        <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect width="40" height="40" rx="8" fill="#16A34A"/>
-          <path d="M20 6 L28 16 H24 L30 24 H10 L16 16 H12 Z" fill="#fff" opacity=".95"/>
-          <rect x="18" y="24" width="4" height="6" rx="1" fill="#fff" opacity=".8"/>
-        </svg>
-        <span class="logo-text">Tree <span class="accent">Grows</span></span>
+        <img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="214" height="44" />
       </a>
 
       <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
@@ -237,14 +236,14 @@
     <div class="container cta-container">
       <h2>Ready to grow your brand?</h2>
       <p>Tell us what you need and we'll prepare a free, no-obligation quotation. No payment required to get started.</p>
-      <form class="quote-form" id="quoteForm">
+      <form class="quote-form" id="contactForm" data-mode="whatsapp">
         <div class="form-row">
-          <input type="text" placeholder="Your Name" required />
-          <input type="email" placeholder="Email Address" required />
+          <input type="text" name="name" placeholder="Your Name" required />
+          <input type="email" name="email" placeholder="Email Address" required />
         </div>
         <div class="form-row">
-          <input type="tel" placeholder="Phone Number" />
-          <select required>
+          <input type="tel" name="phone" placeholder="Phone Number" />
+          <select name="category" required>
             <option value="" disabled selected>Product Category</option>
             <option>Printing</option>
             <option>Branded Apparel</option>
@@ -256,10 +255,55 @@
             <option>Other</option>
           </select>
         </div>
-        <textarea rows="4" placeholder="Describe what you need — quantities, colours, branding, delivery date, etc."></textarea>
-        <button type="submit" class="btn btn-white btn-lg">Submit Quote Request</button>
+        <textarea name="details" rows="4" placeholder="Describe what you need — quantities, colours, branding, delivery date, etc."></textarea>
+        <button type="submit" class="btn btn-white btn-lg">Send Quote Request on WhatsApp</button>
       </form>
+      <p class="form-status" id="contactStatus" role="status" aria-live="polite"></p>
       <p class="cta-note">We typically respond within 24 hours</p>
+    </div>
+
+    <div class="container contact-details">
+      <a class="contact-item" href="https://wa.me/27671625266" target="_blank" rel="noopener">
+        <span class="contact-icon" aria-hidden="true">💬</span>
+        <span><strong>WhatsApp</strong>067 162 5266</span>
+      </a>
+      <a class="contact-item" href="mailto:treegrowsltd@gmail.com">
+        <span class="contact-icon" aria-hidden="true">✉️</span>
+        <span><strong>Email</strong>treegrowsltd@gmail.com</span>
+      </a>
+      <a class="contact-item" href="#find-us">
+        <span class="contact-icon" aria-hidden="true">📍</span>
+        <span><strong>Visit Us</strong>Braamfischerville, Johannesburg</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ====== FIND US ====== -->
+  <section class="find-us" id="find-us">
+    <div class="container find-us-grid">
+      <div class="find-us-info">
+        <span class="section-tag">Find Us</span>
+        <h2>Visit Tree Grows</h2>
+        <address>
+          7467 Phase 2 Khedive Street<br />
+          Braamfischerville<br />
+          Johannesburg, Gauteng<br />
+          1875
+        </address>
+        <ul class="find-us-contacts">
+          <li><strong>WhatsApp:</strong> <a href="https://wa.me/27671625266" target="_blank" rel="noopener">067 162 5266</a></li>
+          <li><strong>Email:</strong> <a href="mailto:treegrowsltd@gmail.com">treegrowsltd@gmail.com</a></li>
+        </ul>
+        <a class="btn btn-primary" href="https://www.google.com/maps/search/?api=1&amp;query=7467+Khedive+Street%2C+Braamfischerville%2C+Johannesburg%2C+1875" target="_blank" rel="noopener">Get Directions</a>
+      </div>
+      <div class="find-us-map">
+        <iframe
+          title="Map showing Tree Grows at 7467 Phase 2 Khedive Street, Braamfischerville, Johannesburg"
+          src="https://maps.google.com/maps?q=7467%20Khedive%20Street%2C%20Braamfischerville%2C%20Johannesburg%2C%201875&amp;z=15&amp;output=embed"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen></iframe>
+      </div>
     </div>
   </section>
 
@@ -268,12 +312,7 @@
     <div class="container footer-grid">
       <div class="footer-brand">
         <a href="#" class="logo" aria-label="Tree Grows home">
-          <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect width="40" height="40" rx="8" fill="#16A34A"/>
-            <path d="M20 6 L28 16 H24 L30 24 H10 L16 16 H12 Z" fill="#fff" opacity=".95"/>
-            <rect x="18" y="24" width="4" height="6" rx="1" fill="#fff" opacity=".8"/>
-          </svg>
-          <span class="logo-text">Tree <span class="accent">Grows</span></span>
+          <img class="logo-img" src="assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="233" height="48" loading="lazy" />
         </a>
         <p>Professional printing, branding &amp; promotional products.</p>
       </div>
@@ -297,9 +336,19 @@
         <a href="#">Terms of Service</a>
         <a href="#">Returns &amp; Refunds</a>
       </div>
+      <div class="footer-col">
+        <h4>Contact</h4>
+        <address class="footer-address">
+          7467 Phase 2 Khedive Street<br />
+          Braamfischerville, Johannesburg<br />
+          Gauteng, 1875
+        </address>
+        <a href="https://wa.me/27671625266" target="_blank" rel="noopener">WhatsApp: 067 162 5266</a>
+        <a href="mailto:treegrowsltd@gmail.com">treegrowsltd@gmail.com</a>
+      </div>
     </div>
     <div class="container footer-bottom">
-      <p>&copy; 2026 Tree Grows Ltd. All rights reserved.</p>
+      <p>&copy; 2026 Tree Grows (Pty) Ltd &middot; Reg. No. 2019/017418/07 &middot; All rights reserved.</p>
     </div>
   </footer>
 

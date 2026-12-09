@@ -1,6 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { v4: uuidv4 } = require('uuid');
+const odoo = require('../services/odoo');
+
+function parseProductJson(p) {
+  p.branding_methods = JSON.parse(p.branding_methods || '[]');
+  p.colours = JSON.parse(p.colours || '[]');
+  p.sizes = JSON.parse(p.sizes || '[]');
+  if ('images' in p) p.images = JSON.parse(p.images || '[]');
+  return p;
+}
 
 // ── Helper: generate quote reference  TG-YYYYMMDD-XXXX ──
 function generateReference() {
@@ -16,9 +24,12 @@ function generateReference() {
 
 router.get('/categories', (req, res) => {
   const db = req.app.locals.db;
-  const categories = db.prepare(
-    'SELECT id, name, slug, description, icon FROM categories WHERE active = 1 ORDER BY sort_order'
-  ).all();
+  const categories = db.prepare(`
+    SELECT c.id, c.name, c.slug, c.description, c.icon
+    FROM categories c
+    WHERE c.active = 1 AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.active = 1)
+    ORDER BY c.sort_order
+  `).all();
   res.json(categories);
 });
 
@@ -26,40 +37,49 @@ router.get('/categories', (req, res) => {
 //  PRODUCTS
 // ════════════════════════════════════════
 
+// Paginated: the Amrod range runs to thousands of products. Total count is in X-Total-Count.
 router.get('/products', (req, res) => {
   const db = req.app.locals.db;
-  const { category, search, featured } = req.query;
+  const { category, search, featured, source } = req.query;
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 48, 1), 100);
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
 
-  let sql = `
-    SELECT p.*, c.name AS category_name, c.slug AS category_slug
-    FROM products p
-    JOIN categories c ON c.id = p.category_id
-    WHERE p.active = 1
-  `;
+  let where = 'WHERE p.active = 1';
   const params = [];
 
   if (category) {
-    sql += ' AND c.slug = ?';
+    where += ' AND c.slug = ?';
     params.push(category);
   }
   if (search) {
-    sql += ' AND (p.name LIKE ? OR p.short_description LIKE ? OR c.name LIKE ?)';
+    where += ' AND (p.name LIKE ? OR p.short_description LIKE ? OR c.name LIKE ? OR p.external_code LIKE ?)';
     const term = `%${search}%`;
-    params.push(term, term, term);
+    params.push(term, term, term, term);
   }
   if (featured === '1') {
-    sql += ' AND p.featured = 1';
+    where += ' AND p.featured = 1';
+  }
+  if (source) {
+    where += ' AND p.source = ?';
+    params.push(source);
   }
 
-  sql += ' ORDER BY p.featured DESC, c.sort_order, p.name';
+  const from = 'FROM products p JOIN categories c ON c.id = p.category_id';
+  const total = db.prepare(`SELECT COUNT(*) AS c ${from} ${where}`).get(...params).c;
 
-  const products = db.prepare(sql).all(...params);
-  products.forEach(p => {
-    p.branding_methods = JSON.parse(p.branding_methods || '[]');
-    p.colours = JSON.parse(p.colours || '[]');
-    p.sizes = JSON.parse(p.sizes || '[]');
-  });
+  const products = db.prepare(`
+    SELECT p.id, p.name, p.slug, p.short_description, p.image_url, p.min_quantity, p.branding_methods,
+           p.colours, p.sizes, p.price_from, p.featured, p.source, p.external_code, p.brand,
+           c.name AS category_name, c.slug AS category_slug,
+           (SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.id AND v.active = 1) AS variant_count
+    ${from}
+    ${where}
+    ORDER BY p.featured DESC, CASE p.source WHEN 'custom' THEN 0 ELSE 1 END, c.sort_order, p.name
+    LIMIT ? OFFSET ?
+  `).all(...params, limit, (page - 1) * limit);
 
+  products.forEach(parseProductJson);
+  res.set('X-Total-Count', String(total));
   res.json(products);
 });
 
@@ -74,9 +94,11 @@ router.get('/products/:slug', (req, res) => {
 
   if (!product) return res.status(404).json({ error: 'Product not found' });
 
-  product.branding_methods = JSON.parse(product.branding_methods || '[]');
-  product.colours = JSON.parse(product.colours || '[]');
-  product.sizes = JSON.parse(product.sizes || '[]');
+  parseProductJson(product);
+  product.variants = db.prepare(`
+    SELECT full_code, colour, colour_code, size, image_url, price, stock
+    FROM product_variants WHERE product_id = ? AND active = 1 ORDER BY colour, id
+  `).all(product.id);
 
   // Related products in same category
   const related = db.prepare(`
@@ -128,8 +150,8 @@ router.post('/quotes', (req, res) => {
 
     // Insert items
     const insertItem = db.prepare(`
-      INSERT INTO quote_items (quote_id, product_id, product_name, quantity, colour, size, branding_method, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO quote_items (quote_id, product_id, product_name, variant_code, quantity, colour, size, branding_method, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     for (const item of items) {
@@ -137,6 +159,7 @@ router.post('/quotes', (req, res) => {
         quoteId,
         item.product_id || null,
         item.product_name || 'Custom Item',
+        item.variant_code ? String(item.variant_code).trim().toUpperCase().slice(0, 64) : null,
         item.quantity || 1,
         item.colour || null,
         item.size || null,
@@ -153,6 +176,11 @@ router.post('/quotes', (req, res) => {
 
     return { quoteId, reference };
   })();
+
+  if (odoo.isConfigured() && process.env.ODOO_PUSH_ON_SUBMIT !== 'false') {
+    // Failures are recorded on the quote; staff can retry from the admin panel
+    odoo.pushQuote(db, result.quoteId).catch(err => console.error(`[odoo] ${result.reference}: ${err.message}`));
+  }
 
   res.status(201).json({
     success: true,

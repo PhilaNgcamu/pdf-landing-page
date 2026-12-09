@@ -6,6 +6,7 @@
   <title><%= title %> — Tree Grows Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="icon" type="image/svg+xml" href="/assets/img/treegrows-mark.svg"/>
   <style>
     *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:'Inter',system-ui,sans-serif; background:#f1f5f9; color:#1e293b; line-height:1.5; }
@@ -13,8 +14,8 @@
 
     /* Sidebar */
     .sidebar { position:fixed; top:0; left:0; width:240px; height:100vh; background:#0f2a1b; color:#fff; display:flex; flex-direction:column; z-index:100; }
-    .sidebar-brand { padding:1.25rem 1.5rem; font-size:1.15rem; font-weight:800; border-bottom:1px solid rgba(255,255,255,.1); display:flex; align-items:center; gap:.5rem; }
-    .sidebar-brand span { color:#4ade80; }
+    .sidebar-brand { padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.1); display:flex; align-items:center; }
+    .sidebar-brand img { height:40px; width:auto; display:block; }
     .sidebar-nav { flex:1; padding:1rem 0; overflow-y:auto; }
     .sidebar-nav a { display:flex; align-items:center; gap:.75rem; padding:.65rem 1.5rem; font-size:.9rem; color:#94a3b8; transition:all .2s; }
     .sidebar-nav a:hover, .sidebar-nav a.active { background:rgba(74,222,128,.1); color:#4ade80; }
@@ -138,7 +139,7 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="sidebar-brand">🌳 Tree <span>Grows</span></div>
+    <a href="/admin" class="sidebar-brand"><img src="/assets/img/treegrows-logo-horizontal.svg" alt="Tree Grows" width="195" height="40"/></a>
     <nav class="sidebar-nav">
       <a href="/admin" class="<%= title === 'Dashboard' ? 'active' : '' %>"><span class="icon">📊</span> Dashboard</a>
       <a href="/admin/quotes" class="<%= title === 'Quote Requests' ? 'active' : '' %>"><span class="icon">📋</span> Quotes</a>

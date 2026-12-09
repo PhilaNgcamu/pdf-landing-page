@@ -1,19 +1,73 @@
 <%- include('layout-head') %>
 
+<% const canManage = user.role === 'admin' || user.role === 'manager'; %>
+<% const fmt = ts => ts ? new Date(ts.replace(' ', 'T') + 'Z').toLocaleString('en-ZA') : '—'; %>
+
+<% if (notice) { %>
+<div class="panel" style="border-color:#bbf7d0;background:#f0fdf4"><div class="panel-body"><%= notice %></div></div>
+<% } %>
+
+<!-- Amrod supplier feed -->
+<div class="panel">
+  <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+    <span>Amrod Supplier Catalogue</span>
+    <% if (canManage) { %>
+    <form method="POST" action="/admin/integrations/amrod/sync">
+      <button type="submit" class="btn btn-sm btn-primary" <%= (!amrod.configured || amrod.running) ? 'disabled' : '' %>>
+        <%= amrod.running ? 'Sync running…' : '↻ Sync Now' %>
+      </button>
+    </form>
+    <% } %>
+  </div>
+  <div class="panel-body">
+    <% if (!amrod.configured) { %>
+      <p style="color:#64748b;font-size:.9rem">Not connected. Add <code>AMROD_USERNAME</code>, <code>AMROD_PASSWORD</code> and <code>AMROD_CUSTOMER_CODE</code> to <code>.env</code> and restart the server. Prices stay hidden until <code>AMROD_MARKUP_PERCENT</code> is set.</p>
+    <% } else { %>
+      <div class="info-row"><span class="info-label">Live Amrod products</span><span class="info-value"><%= amrod.productCount %></span></div>
+      <div class="info-row"><span class="info-label">Last catalogue sync</span>
+        <span class="info-value">
+          <% if (amrod.lastCatalogue) { %>
+            <span class="badge <%= amrod.lastCatalogue.status === 'success' ? 'badge-completed' : amrod.lastCatalogue.status === 'failed' ? 'badge-cancelled' : 'badge-reviewed' %>"><%= amrod.lastCatalogue.status %></span>
+            <%= fmt(amrod.lastCatalogue.finished_at || amrod.lastCatalogue.started_at) %>
+          <% } else { %>Never<% } %>
+        </span>
+      </div>
+      <% if (amrod.lastCatalogue && amrod.lastCatalogue.status === 'failed') { %>
+      <div class="info-row"><span class="info-label">Error</span><span class="info-value" style="color:#991b1b;max-width:70%;text-align:right"><%= amrod.lastCatalogue.message %></span></div>
+      <% } %>
+      <% if (amrod.lastCatalogueSuccess && amrod.lastCatalogueSuccess.stats) { const s = amrod.lastCatalogueSuccess.stats; %>
+      <div class="info-row"><span class="info-label">Last successful import</span><span class="info-value"><%= s.created %> new · <%= s.updated %> updated · <%= s.variants %> variants · <%= s.priced %> priced · <%= s.retiredProducts %> withdrawn</span></div>
+      <% } %>
+      <div class="info-row"><span class="info-label">Last stock update</span><span class="info-value"><%= amrod.lastStock ? `${amrod.lastStock.status} · ${fmt(amrod.lastStock.finished_at || amrod.lastStock.started_at)}` : '—' %></span></div>
+    <% } %>
+  </div>
+</div>
+
 <div class="table-wrap">
   <div class="table-header">
-    <h2>Products (<%= products.length %>)</h2>
-    <% if (user.role === 'admin' || user.role === 'manager') { %>
-    <a href="/admin/products/new" class="btn btn-sm btn-primary">+ Add Product</a>
-    <% } %>
+    <h2>Products (<%= total %>)</h2>
+    <form class="filters" method="GET" action="/admin/products">
+      <input type="text" name="search" value="<%= filters.search %>" placeholder="Search name, code, category…"/>
+      <select name="source" onchange="this.form.submit()">
+        <option value="">All sources</option>
+        <option value="custom" <%= filters.source === 'custom' ? 'selected' : '' %>>Tree Grows</option>
+        <option value="amrod" <%= filters.source === 'amrod' ? 'selected' : '' %>>Amrod</option>
+      </select>
+      <button type="submit" class="btn btn-sm">Filter</button>
+      <% if (canManage) { %>
+      <a href="/admin/products/new" class="btn btn-sm btn-primary">+ Add Product</a>
+      <% } %>
+    </form>
   </div>
   <table>
     <thead>
       <tr>
         <th>Name</th>
         <th>Category</th>
+        <th>Source</th>
         <th>Min Qty</th>
         <th>From Price</th>
+        <th>Stock</th>
         <th>Featured</th>
         <th>Active</th>
         <th></th>
@@ -22,14 +76,20 @@
     <tbody>
       <% products.forEach(p => { %>
       <tr>
-        <td><strong><%= p.name %></strong><br><span style="font-size:.8rem;color:#64748b"><%= p.short_description %></span></td>
+        <td>
+          <strong><%= p.name %></strong>
+          <% if (p.external_code) { %><span style="font-size:.75rem;color:#64748b"> · <%= p.external_code %></span><% } %>
+          <br><span style="font-size:.8rem;color:#64748b"><%= p.short_description %></span>
+        </td>
         <td><%= p.category_name %></td>
+        <td><span class="badge <%= p.source === 'amrod' ? 'badge-quoted' : 'badge-approved' %>"><%= p.source === 'amrod' ? 'Amrod' : 'Tree Grows' %></span></td>
         <td><%= p.min_quantity %></td>
-        <td>R<%= p.price_from ? p.price_from.toFixed(2) : '0.00' %></td>
+        <td><%= p.price_from ? 'R' + p.price_from.toFixed(2) : '—' %></td>
+        <td><%= p.variant_count ? `${p.total_stock ?? '—'} (${p.variant_count} variants)` : '—' %></td>
         <td><%= p.featured ? '⭐' : '—' %></td>
         <td><span class="badge <%= p.active ? 'badge-completed' : 'badge-cancelled' %>"><%= p.active ? 'Active' : 'Inactive' %></span></td>
         <td>
-          <% if (user.role === 'admin' || user.role === 'manager') { %>
+          <% if (canManage) { %>
           <a href="/admin/products/<%= p.id %>/edit" class="btn btn-sm">Edit</a>
           <% } %>
         </td>
@@ -37,6 +97,14 @@
       <% }) %>
     </tbody>
   </table>
+  <% const pages = Math.ceil(total / perPage); if (pages > 1) { %>
+  <div class="pagination">
+    <% const qs = n => `?page=${n}&search=${encodeURIComponent(filters.search)}&source=${encodeURIComponent(filters.source)}`; %>
+    <% if (page > 1) { %><a href="<%= qs(page - 1) %>">← Prev</a><% } %>
+    <span class="current"><%= page %> / <%= pages %></span>
+    <% if (page < pages) { %><a href="<%= qs(page + 1) %>">Next →</a><% } %>
+  </div>
+  <% } %>
 </div>
 
 <%- include('layout-foot') %>

@@ -15,7 +15,7 @@
         <tbody>
           <% items.forEach(item => { %>
           <tr>
-            <td><strong><%= item.product_name %></strong></td>
+            <td><strong><%= item.product_name %></strong><% if (item.variant_code) { %><br><span style="font-size:.75rem;color:#64748b">Code: <%= item.variant_code %></span><% } %></td>
             <td><%= item.quantity %></td>
             <td><%= item.colour || '—' %></td>
             <td><%= item.size || '—' %></td>
@@ -123,6 +123,31 @@
         <div class="info-row"><span class="info-label">Company</span><span class="info-value"><%= quote.customer_company %></span></div>
         <% } %>
         <div style="margin-top:.75rem"><a href="/admin/customers/<%= quote.customer_id %>" class="btn btn-sm">View Customer →</a></div>
+      </div>
+    </div>
+
+    <!-- Odoo -->
+    <div class="panel">
+      <div class="panel-header">Odoo</div>
+      <div class="panel-body">
+        <% if (quote.odoo_order_id) { %>
+          <div class="info-row"><span class="info-label">Quotation</span><span class="info-value" style="color:#16a34a"><%= quote.odoo_order_name %></span></div>
+          <div class="info-row"><span class="info-label">Sent</span><span class="info-value"><%= new Date(quote.odoo_synced_at.replace(' ', 'T') + 'Z').toLocaleString('en-ZA') %></span></div>
+          <% if (quote.odoo_error) { %><p style="font-size:.8rem;color:#991b1b;margin-top:.5rem">Last resend failed: <%= quote.odoo_error %></p><% } %>
+        <% } else if (quote.odoo_error) { %>
+          <p style="font-size:.85rem;color:#991b1b;margin-bottom:.75rem"><%= quote.odoo_error %></p>
+        <% } else { %>
+          <p style="font-size:.85rem;color:#64748b;margin-bottom:.75rem"><%= odooConfigured ? 'Not sent to Odoo yet.' : 'Odoo is not connected. Add the ODOO_* settings to .env.' %></p>
+        <% } %>
+        <% if (odooConfigured && (user.role === 'admin' || user.role === 'manager')) { %>
+        <form method="POST" action="/admin/quotes/<%= quote.id %>/odoo" style="margin-top:.75rem">
+          <% if (quote.odoo_order_id) { %><input type="hidden" name="force" value="1"/><% } %>
+          <button type="submit" class="btn btn-primary btn-sm" style="width:100%"
+            <% if (quote.odoo_order_id) { %>onclick="return confirm('This quote is already in Odoo as <%= quote.odoo_order_name %>. Create another quotation?')"<% } %>>
+            <%= quote.odoo_order_id ? 'Send Again' : quote.odoo_error ? 'Retry Sending to Odoo' : 'Send to Odoo' %>
+          </button>
+        </form>
+        <% } %>
       </div>
     </div>
 

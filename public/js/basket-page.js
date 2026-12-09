@@ -24,6 +24,7 @@
     var itemsHtml = items.map(function (item) {
       var details = [];
       if (item.quantity > 1) details.push('Qty: ' + item.quantity);
+      if (item.variant_code) details.push('Code: ' + item.variant_code);
       if (item.colour) details.push('Colour: ' + item.colour);
       if (item.size) details.push('Size: ' + item.size);
       if (item.branding_method) details.push('Branding: ' + item.branding_method);
@@ -87,6 +88,7 @@
         return {
           product_id: item.product_id,
           product_name: item.product_name,
+          variant_code: item.variant_code || null,
           quantity: item.quantity,
           colour: item.colour,
           size: item.size,

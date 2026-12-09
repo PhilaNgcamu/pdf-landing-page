@@ -20,6 +20,7 @@ function createDatabase() {
       icon TEXT,
       sort_order INTEGER DEFAULT 0,
       active INTEGER DEFAULT 1,
+      source TEXT DEFAULT 'custom',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -39,9 +40,32 @@ function createDatabase() {
       price_from REAL,
       active INTEGER DEFAULT 1,
       featured INTEGER DEFAULT 0,
+      source TEXT DEFAULT 'custom',     -- 'custom' (Tree Grows' own) or 'amrod' (supplier feed)
+      external_code TEXT,               -- Amrod simple (base) code
+      brand TEXT,
+      images TEXT DEFAULT '[]',
+      branding_guide_url TEXT,
+      synced_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (category_id) REFERENCES categories(id)
+    );
+
+    -- Sellable variants (colour/size) of supplier products. Amrod prices and stock match on full_code.
+    CREATE TABLE IF NOT EXISTS product_variants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      full_code TEXT NOT NULL UNIQUE,
+      colour TEXT,
+      colour_code TEXT,
+      size TEXT,
+      image_url TEXT,
+      cost_price REAL,
+      price REAL,
+      stock INTEGER,
+      active INTEGER DEFAULT 1,
+      synced_at DATETIME,
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
     );
 
     -- Staff users
@@ -87,6 +111,10 @@ function createDatabase() {
       customer_notes TEXT,
       internal_notes TEXT,
       total_estimated REAL,
+      odoo_order_id INTEGER,
+      odoo_order_name TEXT,
+      odoo_synced_at DATETIME,
+      odoo_error TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (customer_id) REFERENCES customers(id),
@@ -99,6 +127,7 @@ function createDatabase() {
       quote_id INTEGER NOT NULL,
       product_id INTEGER,
       product_name TEXT NOT NULL,
+      variant_code TEXT,
       quantity INTEGER NOT NULL DEFAULT 1,
       colour TEXT,
       size TEXT,
@@ -142,6 +171,18 @@ function createDatabase() {
       FOREIGN KEY (quote_id) REFERENCES quotes(id)
     );
 
+    -- Integration runs (Amrod catalogue syncs, Odoo pushes)
+    CREATE TABLE IF NOT EXISTS sync_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      integration TEXT NOT NULL,
+      job TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('running','success','failed')),
+      message TEXT,
+      stats TEXT,
+      started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      finished_at DATETIME
+    );
+
     -- Indexes for performance
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
     CREATE INDEX IF NOT EXISTS idx_products_active ON products(active);
@@ -155,7 +196,39 @@ function createDatabase() {
     CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
   `);
 
+  // Databases created before the supplier integrations need the new columns added in place
+  addMissingColumns(db, 'categories', { source: "TEXT DEFAULT 'custom'" });
+  addMissingColumns(db, 'products', {
+    source: "TEXT DEFAULT 'custom'",
+    external_code: 'TEXT',
+    brand: 'TEXT',
+    images: "TEXT DEFAULT '[]'",
+    branding_guide_url: 'TEXT',
+    synced_at: 'DATETIME',
+  });
+  addMissingColumns(db, 'quote_items', { variant_code: 'TEXT' });
+  addMissingColumns(db, 'quotes', {
+    odoo_order_id: 'INTEGER',
+    odoo_order_name: 'TEXT',
+    odoo_synced_at: 'DATETIME',
+    odoo_error: 'TEXT',
+  });
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_products_external ON products(source, external_code) WHERE external_code IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_products_source ON products(source);
+    CREATE INDEX IF NOT EXISTS idx_variants_product ON product_variants(product_id);
+    CREATE INDEX IF NOT EXISTS idx_sync_log_integration ON sync_log(integration, started_at);
+  `);
+
   return db;
+}
+
+function addMissingColumns(db, table, columns) {
+  const existing = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name));
+  for (const [name, definition] of Object.entries(columns)) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+  }
 }
 
 module.exports = { createDatabase, DB_PATH };

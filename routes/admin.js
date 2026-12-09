@@ -5,6 +5,8 @@ const multer = require('multer');
 const path = require('path');
 const nodemailer = require('nodemailer');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const amrodSync = require('../services/amrod-sync');
+const odoo = require('../services/odoo');
 
 // File upload config
 const storage = multer.diskStorage({
@@ -133,7 +135,7 @@ router.get('/quotes/:id', (req, res) => {
 
   const items = db.prepare('SELECT * FROM quote_items WHERE quote_id = ?').all(quote.id);
   const activity = db.prepare(`
-    SELECT * FROM quote_activity WHERE quote_id = ? ORDER BY created_at DESC
+    SELECT * FROM quote_activity WHERE quote_id = ? ORDER BY created_at DESC, id DESC
   `).all(quote.id);
   const staff = db.prepare("SELECT id, name FROM users WHERE active = 1").all();
 
@@ -141,7 +143,19 @@ router.get('/quotes/:id', (req, res) => {
     user: req.session.user,
     title: `Quote ${quote.reference}`,
     quote, items, activity, staff,
+    odooConfigured: odoo.isConfigured(),
   });
+});
+
+// Send (or resend) a quote to Odoo
+router.post('/quotes/:id/odoo', requireRole('admin', 'manager'), async (req, res) => {
+  const db = req.app.locals.db;
+  try {
+    await odoo.pushQuote(db, req.params.id, { force: req.body.force === '1' });
+  } catch (err) {
+    // pushQuote records the error on the quote and in its activity history
+  }
+  res.redirect(`/admin/quotes/${req.params.id}`);
 });
 
 // Update quote status
@@ -338,18 +352,50 @@ router.get('/customers/:id', (req, res) => {
 // ════════════════════════════════════════
 router.get('/products', (req, res) => {
   const db = req.app.locals.db;
+  const { search, source, notice } = req.query;
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+  const perPage = 50;
+
+  let where = 'WHERE 1=1';
+  const params = [];
+  if (source) { where += ' AND p.source = ?'; params.push(source); }
+  if (search) {
+    where += ' AND (p.name LIKE ? OR p.external_code LIKE ? OR c.name LIKE ?)';
+    const term = `%${search}%`;
+    params.push(term, term, term);
+  }
+
+  const from = 'FROM products p JOIN categories c ON c.id = p.category_id';
+  const total = db.prepare(`SELECT COUNT(*) AS c ${from} ${where}`).get(...params).c;
   const products = db.prepare(`
-    SELECT p.*, c.name AS category_name
-    FROM products p JOIN categories c ON c.id = p.category_id
-    ORDER BY c.sort_order, p.name
-  `).all();
+    SELECT p.*, c.name AS category_name,
+           (SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.id AND v.active = 1) AS variant_count,
+           (SELECT SUM(v.stock) FROM product_variants v WHERE v.product_id = p.id AND v.active = 1) AS total_stock
+    ${from} ${where}
+    ORDER BY CASE p.source WHEN 'custom' THEN 0 ELSE 1 END, c.sort_order, p.name
+    LIMIT ? OFFSET ?
+  `).all(...params, perPage, (page - 1) * perPage);
   const categories = db.prepare('SELECT * FROM categories ORDER BY sort_order').all();
 
   res.render('admin/products', {
     user: req.session.user,
     title: 'Products',
-    products, categories,
+    products, categories, total, page, perPage,
+    filters: { search: search || '', source: source || '' },
+    notice: notice || null,
+    amrod: amrodSync.status(db),
   });
+});
+
+// Start a full Amrod catalogue sync in the background (progress shows on the products page)
+router.post('/integrations/amrod/sync', requireRole('admin', 'manager'), (req, res) => {
+  const db = req.app.locals.db;
+  const status = amrodSync.status(db);
+  if (!status.configured) return res.redirect('/admin/products?notice=' + encodeURIComponent('Amrod is not configured yet — add the AMROD_* settings to .env.'));
+  if (status.running) return res.redirect('/admin/products?notice=' + encodeURIComponent(`An Amrod ${status.running} sync is already running.`));
+
+  amrodSync.runFullSync(db).catch(err => console.error(`[amrod] manual sync failed: ${err.message}`));
+  res.redirect('/admin/products?notice=' + encodeURIComponent('Amrod sync started. Refresh this page in a minute or two to see the result.'));
 });
 
 router.get('/products/new', requireRole('admin', 'manager'), (req, res) => {

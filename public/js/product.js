@@ -6,6 +6,11 @@
   var slug = params.get('slug');
   if (!slug) { window.location.href = '/catalogue.html'; return; }
 
+  var categoryIcons = {
+    'printing': '🖨️', 'branded-apparel': '👕', 'promotional-gifts': '🎁',
+    'graduation-gowns': '🎓', 'signage-displays': '🏷️', 'packaging': '📦'
+  };
+
   fetch('/api/products/' + encodeURIComponent(slug))
     .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
     .then(renderProduct)
@@ -14,62 +19,132 @@
         '<div class="loading">Product not found. <a href="/catalogue.html" style="color:#16a34a">Back to catalogue</a></div>';
     });
 
+  function unique(list) {
+    return list.filter(function (v, i) { return v && list.indexOf(v) === i; });
+  }
+
+  function selectHtml(id, label, placeholder, values) {
+    if (!values.length) return '';
+    return '<div class="option-group"><label for="' + id + '">' + label + '</label><select id="' + id + '">' +
+      '<option value="">' + placeholder + '</option>' +
+      values.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('') +
+      '</select></div>';
+  }
+
   function renderProduct(product) {
     document.title = product.name + ' — Tree Grows Ltd';
     document.getElementById('breadcrumbProduct').textContent = product.name;
 
-    var colourOptions = product.colours.length
-      ? '<div class="option-group"><label>Colour</label><select id="optColour"><option value="">Select colour</option>' +
-        product.colours.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') +
-        '</select></div>'
-      : '';
+    var variants = product.variants || [];
+    var hasVariants = variants.length > 0;
+    var colours = hasVariants ? unique(variants.map(function (v) { return v.colour; })) : product.colours;
+    var sizes = hasVariants ? unique(variants.map(function (v) { return v.size; })) : product.sizes;
+    var images = product.images && product.images.length ? product.images : (product.image_url ? [product.image_url] : []);
 
-    var sizeOptions = product.sizes.length
-      ? '<div class="option-group"><label>Size</label><select id="optSize"><option value="">Select size</option>' +
-        product.sizes.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') +
-        '</select></div>'
-      : '';
-
-    var brandingOptions = product.branding_methods.length
-      ? '<div class="option-group"><label>Branding Method</label><select id="optBranding"><option value="">Select method</option>' +
-        product.branding_methods.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') +
-        '</select></div>'
-      : '';
-
-    var categoryIcons = {
-      'printing': '🖨️', 'branded-apparel': '👕', 'promotional-gifts': '🎁',
-      'graduation-gowns': '🎓', 'signage-displays': '🏷️', 'packaging': '📦'
-    };
-    var icon = categoryIcons[product.category_slug] || '📦';
+    var imageHtml = images.length
+      ? '<div class="product-image has-photo"><img id="mainImage" src="' + esc(images[0]) + '" alt="' + esc(product.name) + '"/></div>' +
+        (images.length > 1
+          ? '<div class="product-thumbs">' + images.slice(0, 8).map(function (src, i) {
+              return '<button type="button" class="thumb' + (i === 0 ? ' active' : '') + '" data-src="' + esc(src) + '"><img src="' + esc(src) + '" alt="" loading="lazy"/></button>';
+            }).join('') + '</div>'
+          : '')
+      : '<div class="product-image">' + (categoryIcons[product.category_slug] || '📦') + '</div>';
 
     document.getElementById('productDetail').innerHTML =
-      '<div class="product-image">' + icon + '</div>' +
+      '<div>' + imageHtml + '</div>' +
       '<div class="product-info">' +
-        '<div class="product-cat">' + esc(product.category_name) + '</div>' +
+        '<div class="product-cat">' + esc(product.category_name) + (product.external_code ? ' · Code ' + esc(product.external_code) : '') + '</div>' +
         '<h1>' + esc(product.name) + '</h1>' +
         '<p class="product-desc">' + esc(product.description || product.short_description || '') + '</p>' +
-        (product.price_from ? '<div class="price-tag">From R' + product.price_from.toFixed(2) + ' per unit</div>' : '') +
+        '<div class="price-tag" id="priceTag">' + (product.price_from ? 'From R' + product.price_from.toFixed(2) + ' per unit' : 'Price on quotation') + '</div>' +
         (product.min_quantity > 1 ? '<p style="font-size:.85rem;color:#6b7280;margin-bottom:1rem">Minimum quantity: ' + product.min_quantity + '</p>' : '') +
-        colourOptions + sizeOptions + brandingOptions +
-        '<div class="option-group"><label>Quantity</label><input type="number" id="optQty" min="' + product.min_quantity + '" value="' + product.min_quantity + '"/></div>' +
-        '<div class="option-group"><label>Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc." style="width:100%;max-width:300px;padding:.6rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-family:inherit;font-size:.9rem"></textarea></div>' +
+        selectHtml('optColour', 'Colour', 'Select colour', colours) +
+        selectHtml('optSize', 'Size', 'Select size', sizes) +
+        selectHtml('optBranding', 'Branding Method', 'Select method', product.branding_methods) +
+        '<p class="stock-note" id="stockNote" aria-live="polite"></p>' +
+        '<div class="option-group"><label for="optQty">Quantity</label><input type="number" id="optQty" min="' + product.min_quantity + '" value="' + product.min_quantity + '"/></div>' +
+        '<div class="option-group"><label for="optNotes">Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc." style="width:100%;max-width:300px;padding:.6rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-family:inherit;font-size:.9rem"></textarea></div>' +
+        '<p class="form-error" id="optionError" role="alert"></p>' +
         '<button class="btn btn-primary btn-lg add-to-basket-btn" id="addToBasketBtn">Add to Quote Basket</button>' +
+        (product.branding_guide_url ? '<p style="margin-top:1rem;font-size:.85rem"><a href="' + esc(product.branding_guide_url) + '" target="_blank" rel="noopener" style="color:#16a34a;font-weight:600">Download branding guide</a></p>' : '') +
       '</div>';
+
+    var colourSel = document.getElementById('optColour');
+    var sizeSel = document.getElementById('optSize');
+
+    function selectedVariant() {
+      if (!hasVariants) return null;
+      var colour = colourSel ? colourSel.value : null;
+      var size = sizeSel ? sizeSel.value : null;
+      return variants.find(function (v) {
+        return (!colourSel || v.colour === colour) && (!sizeSel || v.size === size);
+      }) || null;
+    }
+
+    function refreshVariant() {
+      if (!hasVariants) return;
+      // Only offer sizes that exist in the chosen colour
+      if (colourSel && sizeSel) {
+        var available = variants.filter(function (v) { return !colourSel.value || v.colour === colourSel.value; })
+          .map(function (v) { return v.size; });
+        Array.prototype.forEach.call(sizeSel.options, function (opt) {
+          if (opt.value) opt.disabled = available.indexOf(opt.value) === -1;
+        });
+        if (sizeSel.selectedOptions[0] && sizeSel.selectedOptions[0].disabled) sizeSel.value = '';
+      }
+
+      var v = selectedVariant();
+      var note = document.getElementById('stockNote');
+      if (!v) { note.textContent = ''; note.className = 'stock-note'; return; }
+      if (v.image_url) setMainImage(v.image_url);
+      if (v.price) document.getElementById('priceTag').textContent = 'R' + v.price.toFixed(2) + ' per unit (before branding)';
+      if (v.stock == null) { note.textContent = ''; note.className = 'stock-note'; }
+      else if (v.stock > 0) { note.textContent = v.stock.toLocaleString('en-ZA') + ' in stock'; note.className = 'stock-note in-stock'; }
+      else { note.textContent = 'Currently out of stock. Request a quote and we will confirm lead times.'; note.className = 'stock-note out-of-stock'; }
+    }
+
+    function setMainImage(src) {
+      var img = document.getElementById('mainImage');
+      if (img) img.src = src;
+    }
+
+    if (colourSel) colourSel.addEventListener('change', refreshVariant);
+    if (sizeSel) sizeSel.addEventListener('change', refreshVariant);
+    refreshVariant();
+
+    document.querySelectorAll('.product-thumbs .thumb').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.product-thumbs .thumb').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        setMainImage(btn.dataset.src);
+      });
+    });
 
     // Add to basket
     document.getElementById('addToBasketBtn').addEventListener('click', function () {
-      var colour = document.getElementById('optColour');
-      var size = document.getElementById('optSize');
       var branding = document.getElementById('optBranding');
-      var qty = parseInt(document.getElementById('optQty').value) || product.min_quantity;
+      var qty = parseInt(document.getElementById('optQty').value, 10) || product.min_quantity;
       var notes = document.getElementById('optNotes').value.trim();
+      var errorEl = document.getElementById('optionError');
+      var variant = selectedVariant();
+
+      if (hasVariants && !variant) {
+        errorEl.textContent = 'Please choose ' + [colourSel && 'a colour', sizeSel && 'a size'].filter(Boolean).join(' and ') + '.';
+        return;
+      }
+      if (qty < product.min_quantity) {
+        errorEl.textContent = 'The minimum order for this item is ' + product.min_quantity + '.';
+        return;
+      }
+      errorEl.textContent = '';
 
       window.TGBasket.addItem({
         product_id: product.id,
         product_name: product.name,
+        variant_code: variant ? variant.full_code : null,
         quantity: qty,
-        colour: colour ? colour.value : null,
-        size: size ? size.value : null,
+        colour: colourSel ? colourSel.value : null,
+        size: sizeSel ? sizeSel.value : null,
         branding_method: branding ? branding.value : null,
         notes: notes || null,
       });
@@ -88,6 +163,7 @@
       document.getElementById('relatedSection').style.display = 'block';
       document.getElementById('relatedGrid').innerHTML = product.related.map(function (r) {
         return '<div class="product-card">' +
+          (r.image_url ? '<a href="/product.html?slug=' + encodeURIComponent(r.slug) + '" class="card-image"><img src="' + esc(r.image_url) + '" alt="' + esc(r.name) + '" loading="lazy"/></a>' : '') +
           '<h3>' + esc(r.name) + '</h3>' +
           '<div class="card-desc">' + esc(r.short_description || '') + '</div>' +
           (r.price_from ? '<div class="card-price">From R' + r.price_from.toFixed(2) + '</div>' : '') +
@@ -100,6 +176,6 @@
   function esc(str) {
     var d = document.createElement('div');
     d.textContent = str || '';
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g, '&quot;');
   }
 })();

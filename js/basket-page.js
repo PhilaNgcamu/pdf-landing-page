@@ -65,15 +65,16 @@
     return 'TG-' + date + '-' + rand;
   }
 
-  // Quote submission
+  // Quote submission (WhatsApp by default, email as a fallback)
   document.getElementById('quoteForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var items = window.TGBasket.getItems();
     if (!items.length) { alert('Your basket is empty.'); return; }
 
-    var submitBtn = document.getElementById('submitBtn');
+    var via = (e.submitter && e.submitter.value) || 'whatsapp';
+    var submitBtn = e.submitter || document.getElementById('submitBtn');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Submitting…';
+    submitBtn.textContent = 'Opening…';
 
     var ref = genRef();
     var name = document.getElementById('custName').value.trim();
@@ -84,7 +85,7 @@
     var date = document.getElementById('custDate').value;
     var notes = document.getElementById('custNotes').value.trim();
 
-    // Build email body
+    // Build message body
     var itemLines = items.map(function (item, i) {
       var parts = [(i+1) + '. ' + item.product_name];
       if (item.quantity > 1) parts.push('Qty: ' + item.quantity);
@@ -104,18 +105,17 @@
       '\n\nITEMS:\n' + itemLines +
       (notes ? '\n\nNotes: ' + notes : '');
 
-    // Open email client with pre-filled quote
-    var mailto = 'mailto:orders@treegrows.co.za?subject=' +
-      encodeURIComponent('Quote Request ' + ref) +
-      '&body=' + encodeURIComponent(body);
-
     // Save to local storage for records
     var savedQuotes = JSON.parse(localStorage.getItem('tg_quotes') || '[]');
     savedQuotes.push({ ref: ref, name: name, email: email, items: items, date: new Date().toISOString() });
     localStorage.setItem('tg_quotes', JSON.stringify(savedQuotes));
 
-    // Open email
-    window.location.href = mailto;
+    if (via === 'email') {
+      window.location.href = 'mailto:' + window.TGContact.email + '?subject=' +
+        encodeURIComponent('Quote Request ' + ref) + '&body=' + encodeURIComponent(body);
+    } else {
+      window.TGContact.openWhatsApp('Hi Tree Grows, please quote me for the following:\n\n' + body);
+    }
 
     // Show success after a brief delay
     setTimeout(function () {

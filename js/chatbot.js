@@ -21,6 +21,7 @@
     '- Packaging: Custom Boxes (from R12), Labels & Stickers (from R1.20), Gift Bags (from R15)\n\n' +
     'Branding methods: Screen Print, Embroidery, Digital Transfer, DTG Print, Laser Engraving, Pad Print, Dye Sublimation, Foiling, Debossing, Large Format.\n\n' +
     'Process: Browse → Add to quote basket → Submit quote request (free, no payment) → We send quotation → Customer approves artwork → Pay → Production → Delivery/collection.\n\n' +
+    'Contact: WhatsApp 067 162 5266, email treegrowsltd@gmail.com. Physical address: 7467 Phase 2 Khedive Street, Braamfischerville, Johannesburg, Gauteng, 1875. Company: Tree Grows (Pty) Ltd, Reg. No. 2019/017418/07.\n\n' +
     'Keep answers short (2-3 sentences max). Be warm and professional. Use Rands (R) for prices. If asked about specific pricing, give the "from" price and explain final price depends on quantity, branding method, and customisation. Always encourage them to request a free quote. If asked something unrelated to Tree Grows, politely redirect.';
 
   function getApiKey() {
