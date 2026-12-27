@@ -4,8 +4,6 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Quote Basket — Tree Grows Ltd</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <link rel="icon" type="image/svg+xml" href="/assets/img/treegrows-mark.svg"/>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png"/>
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png"/>
@@ -15,7 +13,6 @@
 </head>
 <body>
 
-  <!-- Navbar -->
   <nav class="navbar" id="navbar">
     <div class="container nav-container">
       <a href="/" class="logo">
@@ -35,86 +32,110 @@
     </div>
   </nav>
 
-  <header class="page-hero">
+  <main class="quote-page">
     <div class="container">
-      <h1>Quote Basket</h1>
-      <p>Review your items and submit a quote request — no payment required.</p>
-    </div>
-  </header>
+      <header class="quote-page-head">
+        <h1>Request a quote</h1>
+        <p>Build your list of products and quantities, then submit it. We’ll price it, including branding, and get back to you. Prices shown are indicative and your quote may differ. No payment is required.</p>
+      </header>
 
-  <section class="basket-section">
-    <div class="container">
-
-      <!-- Empty state -->
-      <div id="emptyBasket" style="display:none;text-align:center;padding:4rem 1rem">
-        <div style="font-size:3rem;margin-bottom:1rem">🛒</div>
-        <h2 style="margin-bottom:.5rem">Your basket is empty</h2>
-        <p style="color:#6b7280;margin-bottom:1.5rem">Browse our products and add items to get a free quote.</p>
-        <a href="/catalogue.html" class="btn btn-primary btn-lg">Browse Products</a>
+      <div id="emptyBasket" class="quote-empty" hidden>
+        <h2>Your quote list is empty</h2>
+        <p>Browse the catalogue, choose quantities, and add the items you want priced.</p>
+        <a href="/catalogue.html" class="btn btn-primary btn-lg">Browse products</a>
       </div>
 
-      <!-- Basket contents -->
-      <div id="basketContent" style="display:none">
+      <div id="basketContent" hidden>
         <div class="basket-grid">
-          <!-- Items -->
-          <div>
-            <div class="basket-items" id="basketItems"></div>
-          </div>
-
-          <!-- Quote Form -->
-          <div>
-            <div class="quote-submit-card">
-              <h3>Request Your Quote</h3>
-              <p style="font-size:.9rem;color:#6b7280;margin-bottom:1.5rem">Fill in your details and we'll send you a quotation — completely free, no obligation.</p>
-              <form id="quoteForm">
-                <div class="form-group">
-                  <label for="custName">Full Name *</label>
-                  <input type="text" id="custName" required/>
-                </div>
-                <div class="form-group">
-                  <label for="custEmail">Email Address *</label>
-                  <input type="email" id="custEmail" required/>
-                </div>
-                <div class="form-group">
-                  <label for="custPhone">Phone Number</label>
-                  <input type="tel" id="custPhone"/>
-                </div>
-                <div class="form-group">
-                  <label for="custCompany">Company Name</label>
-                  <input type="text" id="custCompany"/>
-                </div>
-                <div class="form-group">
-                  <label for="custAddress">Delivery Address</label>
-                  <textarea id="custAddress" rows="2" placeholder="Street address, city, postal code"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="custDate">Required By (date)</label>
-                  <input type="date" id="custDate"/>
-                </div>
-                <div class="form-group">
-                  <label for="custNotes">Additional Notes</label>
-                  <textarea id="custNotes" rows="3" placeholder="Any special requirements or questions…"></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary btn-lg" style="width:100%" id="submitBtn">Submit Quote Request</button>
-              </form>
+          <section class="basket-panel" aria-labelledby="basketItemsHeading">
+            <div class="basket-panel-head">
+              <h2 id="basketItemsHeading">Your items</h2>
+              <a class="basket-continue" href="/catalogue.html">Continue browsing</a>
             </div>
-          </div>
+            <div class="basket-items" id="basketItems"></div>
+            <div class="basket-panel-foot">
+              <button type="button" id="clearBasket">Clear all items</button>
+              <p class="quote-indicative">Indicative retail. Branding and delivery are confirmed on your quote.</p>
+            </div>
+          </section>
+
+          <aside class="quote-submit-card">
+            <h2>Your details</h2>
+            <p class="quote-indicative">So we can send the quote and reach you about it.</p>
+            <div class="quote-summary" id="quoteSummary"></div>
+            <form id="quoteForm" novalidate>
+              <fieldset class="branding-choice">
+                <legend>Do you want these branded with your logo?</legend>
+                <p>This tells us what to price. Not sure is fine — we’ll ask.</p>
+                <div class="branding-options">
+                  <label><input type="radio" name="branding" value="branded" checked/> Branded</label>
+                  <label><input type="radio" name="branding" value="unsure"/> Not sure yet</label>
+                  <label><input type="radio" name="branding" value="unbranded"/> Unbranded</label>
+                </div>
+              </fieldset>
+              <div class="form-group">
+                <label for="custName">Full name *</label>
+                <input type="text" id="custName" autocomplete="name" required/>
+              </div>
+              <div class="form-group">
+                <label for="custEmail">Email address *</label>
+                <input type="email" id="custEmail" autocomplete="email" required/>
+              </div>
+              <div class="form-group">
+                <label for="custPhone">Phone number *</label>
+                <input type="tel" id="custPhone" autocomplete="tel" required/>
+              </div>
+              <div class="form-group">
+                <label for="custCompany">Company name</label>
+                <input type="text" id="custCompany" autocomplete="organization"/>
+              </div>
+              <div class="form-group">
+                <label for="custAddress">Delivery address</label>
+                <textarea id="custAddress" rows="2" placeholder="Street address, city, postal code"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="custDate">Date required</label>
+                <input type="date" id="custDate"/>
+              </div>
+              <div class="form-group">
+                <label for="custNotes">Notes</label>
+                <textarea id="custNotes" rows="3" placeholder="Logo details, branding, or anything else we should know"></textarea>
+              </div>
+              <div class="privacy-notice">
+                <p>We use your name, email, phone, and quote details to prepare and send your quotation and to contact you about it. Name, email, and phone are needed for this. Company, address, date, and notes are optional. We will not use these details for marketing unless you opt in. <a href="/privacy.html">Privacy Policy</a></p>
+              </div>
+              <label class="privacy-check">
+                <input type="checkbox" id="privacyAccepted"/>
+                <span>I have read the privacy notice and understand how Tree Grows will use my details for this quote request. *</span>
+              </label>
+              <label class="privacy-check">
+                <input type="checkbox" id="marketingConsent"/>
+                <span>I agree that Tree Grows may send me occasional marketing by email or WhatsApp. I can withdraw this at any time.</span>
+              </label>
+              <p class="quote-form-error" id="quoteFormError" role="alert"></p>
+              <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">Submit quote request</button>
+            </form>
+          </aside>
         </div>
       </div>
 
-      <!-- Success -->
-      <div id="successMessage" style="display:none;text-align:center;padding:4rem 1rem">
-        <div style="font-size:3rem;margin-bottom:1rem">✅</div>
-        <h2 style="margin-bottom:.5rem">Quote Request Submitted!</h2>
-        <p style="color:#6b7280;margin-bottom:.5rem">Your reference number is:</p>
-        <p style="font-size:1.75rem;font-weight:800;color:#16a34a;margin-bottom:1.5rem" id="quoteRef"></p>
-        <p style="color:#6b7280;margin-bottom:.5rem">We'll review your request and get back to you within 24 hours.</p>
-        <p style="color:#6b7280;margin-bottom:2rem">Need it urgently? <a href="https://wa.me/27671625266" target="_blank" rel="noopener" style="color:#16a34a;font-weight:600">WhatsApp us on 067 162 5266</a> with your reference.</p>
-        <a href="/catalogue.html" class="btn btn-primary btn-lg">Continue Browsing</a>
+      <div id="successMessage" class="quote-success" hidden>
+        <h2>Your quote request has been submitted</h2>
+        <p>Your reference number is:</p>
+        <p class="quote-ref" id="quoteRef"></p>
+        <div class="quote-next">
+          <h3>What happens next</h3>
+          <ol>
+            <li>A consultant reviews your list and prices the items, including branding.</li>
+            <li>Your quote arrives by email, usually within one business day.</li>
+            <li>Nothing is produced until you approve the quote. No payment is taken now.</li>
+          </ol>
+        </div>
+        <p>Need it urgently? <a href="https://wa.me/27671625266" target="_blank" rel="noopener" style="color:#16a34a;font-weight:600">WhatsApp us on 067 162 5266</a> with your reference.</p>
+        <a href="/catalogue.html" class="btn btn-primary btn-lg">Continue browsing</a>
       </div>
-
     </div>
-  </section>
+  </main>
 
   <footer class="footer footer-compact">
     <div class="container footer-compact-row">
@@ -127,11 +148,13 @@
     </div>
     <div class="container footer-bottom">
       <p>&copy; 2026 Tree Grows (Pty) Ltd &middot; Reg. No. 2019/017418/07 &middot; All rights reserved.</p>
+      <p class="footer-legal"><a href="/privacy.html">Privacy Policy</a> · <a href="/paia.html">PAIA</a> · <button type="button" class="footer-legal-btn" data-privacy-settings>Cookie choices</button></p>
     </div>
   </footer>
 
   <script src="script.js"></script>
   <script src="js/basket.js"></script>
   <script src="js/basket-page.js"></script>
+  <script src="js/privacy.js"></script>
 </body>
 </html>

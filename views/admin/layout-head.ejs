@@ -4,8 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title><%= title %> — Tree Grows Admin</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/fonts.css"/>
   <link rel="icon" type="image/svg+xml" href="/assets/img/treegrows-mark.svg"/>
   <style>
     *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
@@ -27,10 +26,10 @@
     .sidebar-footer a:hover { text-decoration:underline; }
 
     /* Main */
-    .main { margin-left:240px; min-height:100vh; }
-    .topbar { background:#fff; padding:1rem 2rem; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:50; }
-    .topbar h1 { font-size:1.25rem; font-weight:700; color:#111827; }
-    .content { padding:2rem; }
+    .main { margin-left:240px; min-height:100vh; min-width:0; max-width:100%; }
+    .topbar { background:#fff; padding:1rem 2rem; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:1rem; position:sticky; top:0; z-index:50; }
+    .topbar h1 { font-size:1.25rem; font-weight:700; color:#111827; overflow-wrap:anywhere; min-width:0; }
+    .content { padding:2rem; max-width:100%; overflow-x:clip; }
 
     /* Cards & Stats */
     .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:2rem; }
@@ -40,12 +39,13 @@
     .stat-card .value.green { color:#16a34a; }
 
     /* Tables */
-    .table-wrap { background:#fff; border-radius:.75rem; border:1px solid #e2e8f0; overflow:hidden; margin-bottom:2rem; }
+    .table-wrap { background:#fff; border-radius:.75rem; border:1px solid #e2e8f0; overflow:hidden; margin-bottom:2rem; max-width:100%; }
     .table-header { padding:1rem 1.5rem; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; }
     .table-header h2 { font-size:1.05rem; font-weight:700; }
-    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    .table-scroll { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; min-width:640px; }
     th { background:#f8fafc; text-align:left; padding:.75rem 1rem; font-weight:600; color:#475569; white-space:nowrap; border-bottom:1px solid #e2e8f0; }
-    td { padding:.75rem 1rem; border-bottom:1px solid #f1f5f9; vertical-align:top; }
+    td { padding:.75rem 1rem; border-bottom:1px solid #f1f5f9; vertical-align:top; overflow-wrap:anywhere; }
     tr:hover td { background:#f8fafc; }
 
     /* Badges */
@@ -130,7 +130,14 @@
     /* Responsive */
     @media (max-width:768px) {
       .sidebar { width:100%; height:auto; position:relative; }
-      .main { margin-left:0; }
+      .sidebar-nav { display:flex; flex-wrap:wrap; gap:.25rem; padding:.75rem; }
+      .sidebar-nav a { flex:1 1 9rem; border-radius:.5rem; padding:.65rem .85rem; }
+      .main { margin-left:0; max-width:100vw; }
+      .topbar { padding:1rem; }
+      .content { padding:1rem; }
+      .table-header { padding:1rem; }
+      .filters { width:100%; }
+      .filters select, .filters input { min-width:0; flex:1 1 10rem; max-width:100%; }
       .detail-grid { grid-template-columns:1fr; }
       .form-row { grid-template-columns:1fr; }
       .stat-grid { grid-template-columns:repeat(2,1fr); }
@@ -144,6 +151,9 @@
       <a href="/admin" class="<%= title === 'Dashboard' ? 'active' : '' %>"><span class="icon">📊</span> Dashboard</a>
       <a href="/admin/quotes" class="<%= title === 'Quote Requests' ? 'active' : '' %>"><span class="icon">📋</span> Quotes</a>
       <a href="/admin/customers" class="<%= title === 'Customers' ? 'active' : '' %>"><span class="icon">👥</span> Customers</a>
+      <% if (user.role === 'admin' || user.role === 'manager') { %>
+      <a href="/admin/privacy-requests" class="<%= title === 'Privacy Requests' ? 'active' : '' %>"><span class="icon">🔒</span> Privacy</a>
+      <% } %>
       <a href="/admin/products" class="<%= title === 'Products' ? 'active' : '' %>"><span class="icon">📦</span> Products</a>
       <% if (user.role === 'admin') { %>
       <a href="/admin/staff" class="<%= title === 'Staff Management' ? 'active' : '' %>"><span class="icon">🔑</span> Staff</a>
@@ -153,7 +163,10 @@
     <div class="sidebar-footer">
       <div class="user-name"><%= user.name %></div>
       <div class="user-role"><%= user.role %></div>
-      <a href="/admin/logout">Sign Out</a>
+      <form method="POST" action="/admin/logout">
+        <%- include('csrf') %>
+        <button type="submit" class="btn-link" style="color:#f87171;font-size:.85rem;padding:0">Sign Out</button>
+      </form>
     </div>
   </aside>
   <div class="main">

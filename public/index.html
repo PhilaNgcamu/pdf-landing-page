@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tree Grows Ltd — Printing, Branding &amp; Promotional Products</title>
   <meta name="description" content="Professional printing, branding, promotional products, and graduation gown sales &amp; rentals. Request a quote today — no upfront payment required." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="/assets/img/treegrows-mark.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png" />
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
@@ -260,6 +257,15 @@
           </select>
         </div>
         <textarea name="details" rows="4" placeholder="Describe what you need — quantities, colours, branding, delivery date, etc."></textarea>
+        <p class="privacy-notice privacy-notice-light">We use your name, email, and the details you send to prepare and reply to your quote. Name and email are needed for this. Phone and extra details are optional. We will not use these details for marketing unless you opt in. <a href="/privacy.html">Privacy Policy</a></p>
+        <label class="privacy-check privacy-check-light">
+          <input type="checkbox" name="privacy_accepted" required/>
+          <span>I have read the privacy notice and understand how Tree Grows will use my details for this quote request. *</span>
+        </label>
+        <label class="privacy-check privacy-check-light">
+          <input type="checkbox" name="marketing_consent"/>
+          <span>I agree that Tree Grows may send me occasional marketing by email or WhatsApp. I can withdraw this at any time.</span>
+        </label>
         <button type="submit" class="btn btn-white btn-lg">Submit Quote Request</button>
       </form>
       <p class="form-status" id="contactStatus" role="status" aria-live="polite"></p>
@@ -300,14 +306,7 @@
         </ul>
         <a class="btn btn-primary" href="https://www.google.com/maps/search/?api=1&amp;query=7467+Khedive+Street%2C+Braamfischerville%2C+Johannesburg%2C+1875" target="_blank" rel="noopener">Get Directions</a>
       </div>
-      <div class="find-us-map">
-        <iframe
-          title="Map showing Tree Grows at 7467 Phase 2 Khedive Street, Braamfischerville, Johannesburg"
-          src="https://maps.google.com/maps?q=7467%20Khedive%20Street%2C%20Braamfischerville%2C%20Johannesburg%2C%201875&amp;z=15&amp;output=embed"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          allowfullscreen></iframe>
-      </div>
+      <div class="find-us-map" id="findUsMap"></div>
     </div>
   </section>
 
@@ -336,7 +335,8 @@
       </div>
       <div class="footer-col">
         <h4>Legal</h4>
-        <a href="#">Privacy Policy</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/paia.html">PAIA</a>
         <a href="#">Terms of Service</a>
         <a href="#">Returns &amp; Refunds</a>
       </div>
@@ -353,10 +353,12 @@
     </div>
     <div class="container footer-bottom">
       <p>&copy; 2026 Tree Grows (Pty) Ltd &middot; Reg. No. 2019/017418/07 &middot; All rights reserved.</p>
+      <p class="footer-legal"><a href="/privacy.html">Privacy Policy</a> · <a href="/paia.html">PAIA</a> · <button type="button" class="footer-legal-btn" data-privacy-settings>Cookie choices</button></p>
     </div>
   </footer>
 
   <script src="script.js"></script>
   <script src="js/basket.js"></script>
+  <script src="js/privacy.js"></script>
 </body>
 </html>

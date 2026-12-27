@@ -195,17 +195,29 @@ const insertUser = db.prepare(
   'INSERT OR IGNORE INTO users (username, password_hash, name, email, role) VALUES (?, ?, ?, ?, ?)'
 );
 
-const adminHash = bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'TreeGrows2026!', 12);
-insertUser.run('admin', adminHash, 'Administrator', 'admin@treegrows.co.za', 'admin');
+const adminPassword = process.env.ADMIN_PASSWORD || '';
+if (adminPassword.length < 12) {
+  console.error('Set ADMIN_PASSWORD in .env to at least 12 characters before seeding.');
+  process.exit(1);
+}
 
-const staffHash = bcrypt.hashSync('Staff2026!', 12);
-insertUser.run('staff1', staffHash, 'Sipho Ndlovu', 'sipho@treegrows.co.za', 'staff');
-insertUser.run('manager1', staffHash, 'Lindiwe Mthembu', 'lindiwe@treegrows.co.za', 'manager');
+const adminHash = bcrypt.hashSync(adminPassword, 12);
+insertUser.run(process.env.ADMIN_USERNAME || 'admin', adminHash, 'Administrator', 'admin@treegrows.co.za', 'admin');
 
-console.log('✅ Admin and staff users seeded');
-console.log('   Admin login: admin / TreeGrows2026!');
-console.log('   Staff login: staff1 / Staff2026!');
-console.log('   Manager login: manager1 / Staff2026!\n');
+if (process.env.SEED_DEMO_USERS === 'true' && process.env.NODE_ENV !== 'production') {
+  const demoPassword = process.env.DEMO_STAFF_PASSWORD || '';
+  if (demoPassword.length < 12) {
+    console.error('SEED_DEMO_USERS requires DEMO_STAFF_PASSWORD of at least 12 characters.');
+    process.exit(1);
+  }
+  const staffHash = bcrypt.hashSync(demoPassword, 12);
+  insertUser.run('staff1', staffHash, 'Sipho Ndlovu', 'sipho@treegrows.co.za', 'staff');
+  insertUser.run('manager1', staffHash, 'Lindiwe Mthembu', 'lindiwe@treegrows.co.za', 'manager');
+  console.log('✅ Admin and demo staff users seeded');
+} else {
+  console.log('✅ Admin user seeded');
+}
+console.log('   Sign in with the ADMIN_USERNAME / ADMIN_PASSWORD values from .env\n');
 
 db.close();
 console.log('🌳 Database seeding complete!\n');

@@ -34,6 +34,7 @@
     <h2>Recent Quote Requests</h2>
     <a href="/admin/quotes" class="btn btn-sm">View All →</a>
   </div>
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -50,7 +51,7 @@
         <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:2rem">No quotes yet. They'll appear here when customers submit requests.</td></tr>
       <% } %>
       <% recentQuotes.forEach(q => { %>
-      <tr style="cursor:pointer" onclick="location.href='/admin/quotes/<%= q.id %>'">
+      <tr style="cursor:pointer" data-href="/admin/quotes/<%= q.id %>">
         <td><strong><%= q.reference %></strong></td>
         <td><%= q.customer_name %></td>
         <td><span class="badge badge-<%= q.status %>"><%= q.status.replace(/_/g,' ') %></span></td>
@@ -61,6 +62,7 @@
       <% }) %>
     </tbody>
   </table>
+  </div>
 </div>
 
 <!-- Recent Activity -->

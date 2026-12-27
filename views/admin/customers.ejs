@@ -9,6 +9,7 @@
       <a href="/admin/customers" class="btn btn-sm">Clear</a>
     </form>
   </div>
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -26,9 +27,9 @@
         <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:2rem">No customers found.</td></tr>
       <% } %>
       <% customers.forEach(c => { %>
-      <tr style="cursor:pointer" onclick="location.href='/admin/customers/<%= c.id %>'">
+      <tr style="cursor:pointer" data-href="/admin/customers/<%= c.id %>">
         <td><strong><%= c.name %></strong></td>
-        <td><a href="mailto:<%= c.email %>" style="color:#16a34a" onclick="event.stopPropagation()"><%= c.email %></a></td>
+        <td><a href="mailto:<%= c.email %>" style="color:#16a34a"><%= c.email %></a></td>
         <td><%= c.phone || '—' %></td>
         <td><%= c.company || '—' %></td>
         <td><%= c.quote_count %></td>
@@ -38,6 +39,7 @@
       <% }) %>
     </tbody>
   </table>
+  </div>
 </div>
 
 <%- include('layout-foot') %>

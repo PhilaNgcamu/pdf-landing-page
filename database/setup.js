@@ -78,6 +78,9 @@ function createDatabase() {
       role TEXT DEFAULT 'staff' CHECK(role IN ('admin','manager','staff')),
       active INTEGER DEFAULT 1,
       last_login DATETIME,
+      failed_logins INTEGER DEFAULT 0,
+      locked_until DATETIME,
+      session_epoch INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -90,6 +93,11 @@ function createDatabase() {
       company TEXT,
       address TEXT,
       notes TEXT,
+      marketing_consent INTEGER DEFAULT 0,
+      marketing_consent_at DATETIME,
+      privacy_notice_version TEXT,
+      privacy_accepted_at DATETIME,
+      anonymised_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -109,6 +117,13 @@ function createDatabase() {
       delivery_address TEXT,
       required_date TEXT,
       customer_notes TEXT,
+      privacy_notice_version TEXT,
+      privacy_accepted_at DATETIME,
+      marketing_consent INTEGER DEFAULT 0,
+      submitted_name TEXT,
+      submitted_email TEXT,
+      submitted_phone TEXT,
+      submitted_company TEXT,
       internal_notes TEXT,
       total_estimated REAL,
       odoo_order_id INTEGER,
@@ -171,6 +186,22 @@ function createDatabase() {
       FOREIGN KEY (quote_id) REFERENCES quotes(id)
     );
 
+    -- POPIA requests from customers
+    CREATE TABLE IF NOT EXISTS privacy_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      request_type TEXT NOT NULL CHECK(request_type IN (
+        'access','correction','deletion','objection','marketing'
+      )),
+      details TEXT,
+      status TEXT DEFAULT 'new' CHECK(status IN ('new','in_progress','completed')),
+      handled_by INTEGER,
+      handled_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (handled_by) REFERENCES users(id)
+    );
+
     -- Integration runs (Amrod catalogue syncs, Odoo pushes)
     CREATE TABLE IF NOT EXISTS sync_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -194,6 +225,7 @@ function createDatabase() {
     CREATE INDEX IF NOT EXISTS idx_quote_items_quote ON quote_items(quote_id);
     CREATE INDEX IF NOT EXISTS idx_quote_activity_quote ON quote_activity(quote_id);
     CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
+    CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status);
   `);
 
   // Databases created before the supplier integrations need the new columns added in place
@@ -212,6 +244,27 @@ function createDatabase() {
     odoo_order_name: 'TEXT',
     odoo_synced_at: 'DATETIME',
     odoo_error: 'TEXT',
+    privacy_notice_version: 'TEXT',
+    privacy_accepted_at: 'DATETIME',
+    marketing_consent: 'INTEGER DEFAULT 0',
+  });
+  addMissingColumns(db, 'customers', {
+    marketing_consent: 'INTEGER DEFAULT 0',
+    marketing_consent_at: 'DATETIME',
+    privacy_notice_version: 'TEXT',
+    privacy_accepted_at: 'DATETIME',
+    anonymised_at: 'DATETIME',
+  });
+  addMissingColumns(db, 'users', {
+    failed_logins: 'INTEGER DEFAULT 0',
+    locked_until: 'DATETIME',
+    session_epoch: 'INTEGER DEFAULT 0',
+  });
+  addMissingColumns(db, 'quotes', {
+    submitted_name: 'TEXT',
+    submitted_email: 'TEXT',
+    submitted_phone: 'TEXT',
+    submitted_company: 'TEXT',
   });
 
   db.exec(`

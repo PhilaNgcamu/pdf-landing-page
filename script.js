@@ -30,7 +30,7 @@ window.TGContact = {
   window.addEventListener('scroll', handleScroll, { passive: true });
   handleScroll();
 
-  const compact = window.matchMedia('(max-width: 960px)');
+  const compact = window.matchMedia('(max-width: 1080px)');
   function setMenu(open) {
     links.classList.toggle('open', open);
     links.inert = compact.matches && !open;
@@ -68,7 +68,14 @@ window.TGContact = {
       var enquiry = {
         name: field('name'), email: field('email'), phone: field('phone'),
         category: field('category') || 'General enquiry', details: field('details'),
+        privacyAccepted: !!contactForm.querySelector('[name="privacy_accepted"]:checked'),
+        marketingConsent: !!contactForm.querySelector('[name="marketing_consent"]:checked'),
       };
+
+      if (!enquiry.privacyAccepted) {
+        setStatus('Please confirm you have read the privacy notice.');
+        return;
+      }
 
       if (contactForm.dataset.mode !== 'api') {
         window.TGContact.openWhatsApp(
@@ -76,6 +83,7 @@ window.TGContact = {
           'Name: ' + enquiry.name + '\nEmail: ' + enquiry.email +
           (enquiry.phone ? '\nPhone: ' + enquiry.phone : '') +
           '\nCategory: ' + enquiry.category +
+          '\nMarketing consent: ' + (enquiry.marketingConsent ? 'Yes' : 'No') +
           (enquiry.details ? '\n\nDetails: ' + enquiry.details : '')
         );
         setStatus('WhatsApp is opening with your request. Just press send!');
@@ -94,6 +102,8 @@ window.TGContact = {
           customer: { name: enquiry.name, email: enquiry.email, phone: enquiry.phone || null },
           items: [{ product_name: 'Enquiry: ' + enquiry.category, quantity: 1, notes: enquiry.details || null }],
           notes: enquiry.details || null,
+          privacy_accepted: true,
+          marketing_consent: enquiry.marketingConsent,
         }),
       })
         .then(function (r) { return r.json(); })

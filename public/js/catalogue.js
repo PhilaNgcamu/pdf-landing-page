@@ -113,13 +113,14 @@
 
   function cardHtml(p) {
     var url = '/product.html?slug=' + encodeURIComponent(p.slug);
-    var image = p.image_url
-      ? '<img src="' + escAttr(p.image_url) + '" alt="' + escAttr(p.name) + '" loading="lazy"/>'
+    var imageUrl = safeUrl(p.image_url);
+    var image = imageUrl
+      ? '<img src="' + escAttr(imageUrl) + '" alt="' + escAttr(p.name) + '" loading="lazy"/>'
       : '<span class="card-image-icon">' + (categoryIcons[p.category_slug] || '🎁') + '</span>';
     // Supplier items need a colour/size chosen on the product page before they can be quoted
     var action = p.variant_count > 0
       ? '<a href="' + url + '" class="btn btn-primary" style="font-size:.85rem">Choose Options</a>'
-      : '<button class="btn btn-primary quick-add" data-id="' + p.id + '" data-name="' + escAttr(p.name) + '" style="font-size:.85rem">+ Add to Quote</button>';
+      : '<button class="btn btn-primary quick-add" data-id="' + p.id + '" data-name="' + escAttr(p.name) + '" data-slug="' + escAttr(p.slug) + '" data-code="' + escAttr(p.external_code || '') + '" data-image="' + escAttr(safeUrl(p.image_url) || '') + '" data-price="' + (p.price_from || '') + '" data-min="' + (p.min_quantity || 1) + '" style="font-size:.85rem">+ Add to Quote</button>';
 
     return '<div class="product-card">' +
       '<a href="' + url + '" class="card-image">' + image + '</a>' +
@@ -138,10 +139,16 @@
   grid.addEventListener('click', function (e) {
     var btn = e.target.closest('.quick-add');
     if (!btn) return;
+    var minQty = parseInt(btn.dataset.min, 10) || 1;
     window.TGBasket.addItem({
       product_id: parseInt(btn.dataset.id, 10),
       product_name: btn.dataset.name,
-      quantity: 1,
+      slug: btn.dataset.slug || null,
+      product_code: btn.dataset.code || null,
+      image_url: btn.dataset.image || null,
+      unit_price: btn.dataset.price ? parseFloat(btn.dataset.price) : null,
+      min_quantity: minQty,
+      quantity: minQty,
       colour: null,
       size: null,
       branding_method: null,
@@ -163,5 +170,16 @@
 
   function escAttr(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+  }
+
+  function safeUrl(url) {
+    if (!url) return '';
+    var value = String(url).trim();
+    if (value.charAt(0) === '/' && value.charAt(1) !== '/') return value;
+    try {
+      var parsed = new URL(value, window.location.origin);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch (e) { /* ignore invalid URLs */ }
+    return '';
   }
 })();

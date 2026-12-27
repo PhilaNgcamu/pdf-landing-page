@@ -1,10 +1,15 @@
 <%- include('layout-head') %>
 
+<% if (error) { %>
+<div class="panel" style="border-color:#fecaca;background:#fef2f2;max-width:720px"><div class="panel-body" style="color:#991b1b"><%= error %></div></div>
+<% } %>
+
 <!-- Add Staff Form -->
 <div class="panel" style="max-width:720px;margin-bottom:2rem">
   <div class="panel-header">Add New Staff Member</div>
   <div class="panel-body">
     <form method="POST" action="/admin/staff">
+      <%- include('csrf') %>
       <div class="form-row">
         <div class="form-group">
           <label>Username *</label>
@@ -12,7 +17,7 @@
         </div>
         <div class="form-group">
           <label>Password *</label>
-          <input type="password" name="password" required minlength="6" placeholder="Min 6 characters"/>
+          <input type="password" name="password" required minlength="12" maxlength="128" placeholder="Min 12 characters" autocomplete="new-password"/>
         </div>
       </div>
       <div class="form-row">
@@ -64,12 +69,14 @@
         <td><%= s.last_login ? new Date(s.last_login).toLocaleString('en-ZA') : 'Never' %></td>
         <td style="white-space:nowrap">
           <form method="POST" action="/admin/staff/<%= s.id %>/toggle" style="display:inline">
+            <%- include('csrf') %>
             <button type="submit" class="btn btn-sm"><%= s.active ? 'Disable' : 'Enable' %></button>
           </form>
-          <button onclick="document.getElementById('pw-<%= s.id %>').style.display='flex'" class="btn btn-sm">Reset PW</button>
+          <button type="button" data-toggle="pw-<%= s.id %>" class="btn btn-sm">Reset PW</button>
           <div id="pw-<%= s.id %>" style="display:none;gap:.5rem;margin-top:.5rem">
             <form method="POST" action="/admin/staff/<%= s.id %>/password" style="display:flex;gap:.5rem">
-              <input type="password" name="password" minlength="6" placeholder="New password" required style="padding:.3rem .5rem;font-size:.85rem;border:1px solid #d1d5db;border-radius:.375rem;width:140px"/>
+              <%- include('csrf') %>
+              <input type="password" name="password" minlength="12" maxlength="128" placeholder="New password" required autocomplete="new-password" style="padding:.3rem .5rem;font-size:.85rem;border:1px solid #d1d5db;border-radius:.375rem;width:140px"/>
               <button type="submit" class="btn btn-sm btn-primary">Save</button>
             </form>
           </div>

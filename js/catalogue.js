@@ -67,17 +67,21 @@
         (p.price_from ? '<div class="card-price">From R' + p.price_from.toFixed(2) + '</div>' : '') +
         '<div class="card-actions">' +
           '<a href="product.html?slug=' + encodeURIComponent(p.slug) + '" class="btn btn-outline" style="font-size:.85rem">View Details</a>' +
-          '<button class="btn btn-primary quick-add" data-id="' + p.id + '" data-name="' + escAttr(p.name) + '" style="font-size:.85rem">+ Add to Quote</button>' +
+          '<button class="btn btn-primary quick-add" data-id="' + p.id + '" data-name="' + escAttr(p.name) + '" data-slug="' + escAttr(p.slug) + '" data-price="' + (p.price_from || '') + '" data-min="' + (p.min_quantity || 1) + '" style="font-size:.85rem">+ Add to Quote</button>' +
         '</div>' +
       '</div>';
     }).join('');
 
     grid.querySelectorAll('.quick-add').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        var minQty = parseInt(btn.dataset.min, 10) || 1;
         window.TGBasket.addItem({
           product_id: parseInt(btn.dataset.id),
           product_name: btn.dataset.name,
-          quantity: 1, colour: null, size: null, branding_method: null, notes: null,
+          slug: btn.dataset.slug || null,
+          unit_price: btn.dataset.price ? parseFloat(btn.dataset.price) : null,
+          min_quantity: minQty,
+          quantity: minQty, colour: null, size: null, branding_method: null, notes: null,
         });
         btn.textContent = '✓ Added!';
         btn.disabled = true;

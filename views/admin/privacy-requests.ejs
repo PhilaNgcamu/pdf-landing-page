@@ -1,0 +1,50 @@
+<%- include('layout-head') %>
+
+<div class="table-wrap">
+  <div class="table-header">
+    <h2>POPIA requests (<%= requests.length %>)</h2>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Received</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Request</th>
+          <th>Details</th>
+          <th>Status</th>
+          <th>Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (requests.length === 0) { %>
+          <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:2rem">No privacy requests yet.</td></tr>
+        <% } %>
+        <% requests.forEach(r => { %>
+        <tr>
+          <td style="white-space:nowrap"><%= new Date(r.created_at).toLocaleString('en-ZA') %></td>
+          <td><strong><%= r.name %></strong></td>
+          <td><a href="mailto:<%= r.email %>" style="color:#16a34a"><%= r.email %></a></td>
+          <td style="text-transform:capitalize"><%= r.request_type %></td>
+          <td><%= r.details || '—' %></td>
+          <td><%= r.status.replace('_', ' ') %><% if (r.handled_name) { %><div style="font-size:.75rem;color:#64748b"><%= r.handled_name %></div><% } %></td>
+          <td>
+            <form method="POST" action="/admin/privacy-requests/<%= r.id %>/status" class="filters">
+              <%- include('csrf') %>
+              <select name="status">
+                <option value="new" <%= r.status === 'new' ? 'selected' : '' %>>New</option>
+                <option value="in_progress" <%= r.status === 'in_progress' ? 'selected' : '' %>>In progress</option>
+                <option value="completed" <%= r.status === 'completed' ? 'selected' : '' %>>Completed</option>
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">Save</button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('layout-foot') %>

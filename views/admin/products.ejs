@@ -13,6 +13,7 @@
     <span>Amrod Supplier Catalogue</span>
     <% if (canManage) { %>
     <form method="POST" action="/admin/integrations/amrod/sync">
+      <%- include('csrf') %>
       <button type="submit" class="btn btn-sm btn-primary" <%= (!amrod.configured || amrod.running) ? 'disabled' : '' %>>
         <%= amrod.running ? 'Sync running…' : '↻ Sync Now' %>
       </button>
@@ -48,7 +49,7 @@
     <h2>Products (<%= total %>)</h2>
     <form class="filters" method="GET" action="/admin/products">
       <input type="text" name="search" value="<%= filters.search %>" placeholder="Search name, code, category…"/>
-      <select name="source" onchange="this.form.submit()">
+      <select name="source" data-autosubmit>
         <option value="">All sources</option>
         <option value="custom" <%= filters.source === 'custom' ? 'selected' : '' %>>Tree Grows</option>
         <option value="amrod" <%= filters.source === 'amrod' ? 'selected' : '' %>>Amrod</option>
@@ -59,6 +60,7 @@
       <% } %>
     </form>
   </div>
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -97,6 +99,7 @@
       <% }) %>
     </tbody>
   </table>
+  </div>
   <% const pages = Math.ceil(total / perPage); if (pages > 1) { %>
   <div class="pagination">
     <% const qs = n => `?page=${n}&search=${encodeURIComponent(filters.search)}&source=${encodeURIComponent(filters.source)}`; %>

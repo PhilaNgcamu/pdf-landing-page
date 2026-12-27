@@ -39,7 +39,8 @@
     var hasVariants = variants.length > 0;
     var colours = hasVariants ? unique(variants.map(function (v) { return v.colour; })) : product.colours;
     var sizes = hasVariants ? unique(variants.map(function (v) { return v.size; })) : product.sizes;
-    var images = product.images && product.images.length ? product.images : (product.image_url ? [product.image_url] : []);
+    var images = (product.images && product.images.length ? product.images : (product.image_url ? [product.image_url] : []))
+      .map(safeUrl).filter(Boolean);
 
     var imageHtml = images.length
       ? '<div class="product-image has-photo"><img id="mainImage" src="' + esc(images[0]) + '" alt="' + esc(product.name) + '"/></div>' +
@@ -66,7 +67,7 @@
         '<div class="option-group"><label for="optNotes">Notes (optional)</label><textarea id="optNotes" rows="2" placeholder="Special requirements, logo details, etc."></textarea></div>' +
         '<p class="form-error" id="optionError" role="alert"></p>' +
         '<button class="btn btn-primary btn-lg add-to-basket-btn" id="addToBasketBtn">Add to Quote Basket</button>' +
-        (product.branding_guide_url ? '<p style="margin-top:1rem;font-size:.85rem"><a href="' + esc(product.branding_guide_url) + '" target="_blank" rel="noopener" style="color:#16a34a;font-weight:600">Download branding guide</a></p>' : '') +
+        (safeUrl(product.branding_guide_url) ? '<p style="margin-top:1rem;font-size:.85rem"><a href="' + esc(safeUrl(product.branding_guide_url)) + '" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:600">Download branding guide</a></p>' : '') +
       '</div>';
 
     var colourSel = document.getElementById('optColour');
@@ -108,6 +109,8 @@
       var request = ++pendingPhoto;
       var img = document.getElementById('mainImage');
       if (!img || img.getAttribute('src') === src) return;
+      src = safeUrl(src);
+      if (!src) return;
       var next = new Image();
       next.alt = img.alt;
       next.id = img.id;
@@ -156,7 +159,12 @@
       window.TGBasket.addItem({
         product_id: product.id,
         product_name: product.name,
+        slug: product.slug,
+        product_code: product.external_code || null,
         variant_code: variant ? variant.full_code : null,
+        image_url: (variant && variant.image_url) || product.image_url || (product.images && product.images[0]) || null,
+        unit_price: (variant && variant.price) || product.price_from || null,
+        min_quantity: product.min_quantity || 1,
         quantity: qty,
         colour: colourSel ? colourSel.value : null,
         size: sizeSel ? sizeSel.value : null,
@@ -178,7 +186,7 @@
       document.getElementById('relatedSection').style.display = 'block';
       document.getElementById('relatedGrid').innerHTML = product.related.map(function (r) {
         return '<div class="product-card">' +
-          (r.image_url ? '<a href="/product.html?slug=' + encodeURIComponent(r.slug) + '" class="card-image"><img src="' + esc(r.image_url) + '" alt="' + esc(r.name) + '" loading="lazy"/></a>' : '') +
+          (safeUrl(r.image_url) ? '<a href="/product.html?slug=' + encodeURIComponent(r.slug) + '" class="card-image"><img src="' + esc(safeUrl(r.image_url)) + '" alt="' + esc(r.name) + '" loading="lazy"/></a>' : '') +
           '<h3>' + esc(r.name) + '</h3>' +
           '<div class="card-desc">' + esc(r.short_description || '') + '</div>' +
           (r.price_from ? '<div class="card-price">From R' + r.price_from.toFixed(2) + '</div>' : '') +
@@ -192,5 +200,16 @@
     var d = document.createElement('div');
     d.textContent = str || '';
     return d.innerHTML.replace(/"/g, '&quot;');
+  }
+
+  function safeUrl(url) {
+    if (!url) return '';
+    var value = String(url).trim();
+    if (value.charAt(0) === '/' && value.charAt(1) !== '/') return value;
+    try {
+      var parsed = new URL(value, window.location.origin);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch (e) { /* ignore invalid URLs */ }
+    return '';
   }
 })();

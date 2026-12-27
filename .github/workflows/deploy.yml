@@ -23,9 +23,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Inject API key from secrets
+      - name: Prepare static site
         run: |
-          sed -i "s|__GEMINI_API_KEY__|${{ secrets.GEMINI_API_KEY }}|g" js/config.js
+          mkdir -p _site/js _site/css _site/assets
+          cp index.html catalogue.html product.html basket.html privacy.html paia.html style.css script.js _site/
+          cp -r js/. _site/js/
+          cp -r css/. _site/css/
+          cp -r assets/. _site/assets/
+          printf '%s\n' '// Chat needs the application server. No API key is published here.' 'window.TG_CONFIG = {};' > _site/js/config.js
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
@@ -33,8 +38,8 @@ jobs:
       - name: Upload static files
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-          
+          path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

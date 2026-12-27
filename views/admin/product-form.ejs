@@ -6,6 +6,7 @@
   <div class="panel-header"><%= product ? 'Edit Product' : 'New Product' %></div>
   <div class="panel-body">
     <form method="POST" action="<%= product ? '/admin/products/' + product.id : '/admin/products' %>">
+      <%- include('csrf') %>
       <div class="form-row">
         <div class="form-group">
           <label>Product Name *</label>

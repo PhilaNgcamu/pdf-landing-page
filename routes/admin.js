@@ -1,37 +1,37 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const multer = require('multer');
-const path = require('path');
 const nodemailer = require('nodemailer');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const amrodSync = require('../services/amrod-sync');
 const odoo = require('../services/odoo');
+const {
+  clip, isEmail, parseId, parsePositiveInt, likeTerm, escapeHtml,
+  QUOTE_STATUSES, QUOTE_PRIORITIES, STAFF_ROLES, USERNAME_RE, passwordProblem,
+} = require('../lib/security');
 
-// File upload config
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, '..', 'uploads')),
-  filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '_')),
-});
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
-
-// Email transporter (configure via .env)
 let transporter = null;
 if (process.env.SMTP_USER && process.env.SMTP_PASS) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT) || 587,
-    secure: false,
+    port: parseInt(process.env.SMTP_PORT, 10) || 587,
+    secure: String(process.env.SMTP_PORT) === '465',
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 }
 
-// All admin routes require authentication
 router.use(requireAuth);
 
-// ════════════════════════════════════════
-//  DASHBOARD
-// ════════════════════════════════════════
+function quoteContactSql() {
+  return `
+    COALESCE(q.submitted_name, c.name) AS customer_name,
+    COALESCE(q.submitted_email, c.email) AS customer_email,
+    COALESCE(q.submitted_phone, c.phone) AS customer_phone,
+    COALESCE(q.submitted_company, c.company) AS customer_company,
+    c.address AS customer_address
+  `;
+}
+
 router.get('/', (req, res) => {
   const db = req.app.locals.db;
 
@@ -45,7 +45,7 @@ router.get('/', (req, res) => {
   };
 
   const recentQuotes = db.prepare(`
-    SELECT q.*, c.name AS customer_name, c.email AS customer_email,
+    SELECT q.*, ${quoteContactSql()},
            u.name AS assigned_name
     FROM quotes q
     JOIN customers c ON c.id = q.customer_id
@@ -69,12 +69,13 @@ router.get('/', (req, res) => {
   });
 });
 
-// ════════════════════════════════════════
-//  QUOTES
-// ════════════════════════════════════════
 router.get('/quotes', (req, res) => {
   const db = req.app.locals.db;
-  const { status, priority, assigned, search, page = 1 } = req.query;
+  const status = QUOTE_STATUSES.has(req.query.status) ? req.query.status : '';
+  const priority = QUOTE_PRIORITIES.has(req.query.priority) ? req.query.priority : '';
+  const assigned = parseId(req.query.assigned);
+  const search = clip(req.query.search, 80);
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const perPage = 20;
   const offset = (page - 1) * perPage;
 
@@ -85,8 +86,8 @@ router.get('/quotes', (req, res) => {
   if (priority) { where += ' AND q.priority = ?'; params.push(priority); }
   if (assigned) { where += ' AND q.assigned_to = ?'; params.push(assigned); }
   if (search) {
-    where += ' AND (q.reference LIKE ? OR c.name LIKE ? OR c.email LIKE ?)';
-    const term = `%${search}%`;
+    where += " AND (q.reference LIKE ? ESCAPE '\\' OR COALESCE(q.submitted_name, c.name) LIKE ? ESCAPE '\\' OR COALESCE(q.submitted_email, c.email) LIKE ? ESCAPE '\\')";
+    const term = likeTerm(search);
     params.push(term, term, term);
   }
 
@@ -96,7 +97,7 @@ router.get('/quotes', (req, res) => {
   `).get(...params).c;
 
   const quotes = db.prepare(`
-    SELECT q.*, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
+    SELECT q.*, ${quoteContactSql()},
            u.name AS assigned_name
     FROM quotes q
     JOIN customers c ON c.id = q.customer_id
@@ -114,22 +115,24 @@ router.get('/quotes', (req, res) => {
     user: req.session.user,
     title: 'Quote Requests',
     quotes, staff, total,
-    page: parseInt(page), perPage,
-    filters: { status, priority, assigned, search },
+    page, perPage,
+    filters: { status, priority, assigned: assigned || '', search },
   });
 });
 
 router.get('/quotes/:id', (req, res) => {
   const db = req.app.locals.db;
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/quotes');
+
   const quote = db.prepare(`
-    SELECT q.*, c.name AS customer_name, c.email AS customer_email,
-           c.phone AS customer_phone, c.company AS customer_company,
-           c.address AS customer_address, u.name AS assigned_name
+    SELECT q.*, ${quoteContactSql()},
+           u.name AS assigned_name
     FROM quotes q
     JOIN customers c ON c.id = q.customer_id
     LEFT JOIN users u ON u.id = q.assigned_to
     WHERE q.id = ?
-  `).get(req.params.id);
+  `).get(id);
 
   if (!quote) return res.redirect('/admin/quotes');
 
@@ -147,22 +150,25 @@ router.get('/quotes/:id', (req, res) => {
   });
 });
 
-// Send (or resend) a quote to Odoo
 router.post('/quotes/:id/odoo', requireRole('admin', 'manager'), async (req, res) => {
   const db = req.app.locals.db;
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/quotes');
   try {
-    await odoo.pushQuote(db, req.params.id, { force: req.body.force === '1' });
+    await odoo.pushQuote(db, id, { force: req.body.force === '1' });
   } catch (err) {
     // pushQuote records the error on the quote and in its activity history
   }
-  res.redirect(`/admin/quotes/${req.params.id}`);
+  res.redirect(`/admin/quotes/${id}`);
 });
 
-// Update quote status
 router.post('/quotes/:id/status', (req, res) => {
   const db = req.app.locals.db;
-  const { status } = req.body;
-  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  const id = parseId(req.params.id);
+  const status = clip(req.body.status, 40);
+  if (!id || !QUOTE_STATUSES.has(status)) return res.redirect('/admin/quotes');
+
+  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!quote) return res.redirect('/admin/quotes');
 
   const oldStatus = quote.status;
@@ -178,18 +184,25 @@ router.post('/quotes/:id/status', (req, res) => {
   res.redirect(`/admin/quotes/${quote.id}`);
 });
 
-// Assign quote
 router.post('/quotes/:id/assign', (req, res) => {
   const db = req.app.locals.db;
-  const { assigned_to } = req.body;
-  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/quotes');
+  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!quote) return res.redirect('/admin/quotes');
 
-  db.prepare('UPDATE quotes SET assigned_to = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-    .run(assigned_to || null, quote.id);
+  const assignedTo = req.body.assigned_to ? parseId(req.body.assigned_to) : null;
+  if (req.body.assigned_to && !assignedTo) return res.redirect(`/admin/quotes/${quote.id}`);
+  if (assignedTo) {
+    const staffUser = db.prepare('SELECT id FROM users WHERE id = ? AND active = 1').get(assignedTo);
+    if (!staffUser) return res.redirect(`/admin/quotes/${quote.id}`);
+  }
 
-  const assignedUser = assigned_to
-    ? db.prepare('SELECT name FROM users WHERE id = ?').get(assigned_to)
+  db.prepare('UPDATE quotes SET assigned_to = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .run(assignedTo, quote.id);
+
+  const assignedUser = assignedTo
+    ? db.prepare('SELECT name FROM users WHERE id = ?').get(assignedTo)
     : null;
 
   db.prepare(`
@@ -202,11 +215,12 @@ router.post('/quotes/:id/assign', (req, res) => {
   res.redirect(`/admin/quotes/${quote.id}`);
 });
 
-// Set priority
 router.post('/quotes/:id/priority', (req, res) => {
   const db = req.app.locals.db;
-  const { priority } = req.body;
-  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  const id = parseId(req.params.id);
+  const priority = clip(req.body.priority, 20);
+  if (!id || !QUOTE_PRIORITIES.has(priority)) return res.redirect('/admin/quotes');
+  const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!quote) return res.redirect('/admin/quotes');
 
   const oldPriority = quote.priority;
@@ -222,34 +236,38 @@ router.post('/quotes/:id/priority', (req, res) => {
   res.redirect(`/admin/quotes/${quote.id}`);
 });
 
-// Add internal note
 router.post('/quotes/:id/notes', (req, res) => {
   const db = req.app.locals.db;
-  const { note } = req.body;
-  if (!note || !note.trim()) return res.redirect(`/admin/quotes/${req.params.id}`);
+  const id = parseId(req.params.id);
+  const note = clip(req.body.note, 2000);
+  if (!id) return res.redirect('/admin/quotes');
+  if (!note) return res.redirect(`/admin/quotes/${id}`);
 
   db.prepare(`
     INSERT INTO quote_activity (quote_id, user_id, user_name, action_type, description)
     VALUES (?, ?, ?, 'note', ?)
-  `).run(req.params.id, req.session.user.id, req.session.user.name, note.trim());
+  `).run(id, req.session.user.id, req.session.user.name, note);
 
-  db.prepare('UPDATE quotes SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(req.params.id);
-
-  res.redirect(`/admin/quotes/${req.params.id}`);
+  db.prepare('UPDATE quotes SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
+  res.redirect(`/admin/quotes/${id}`);
 });
 
-// Send email to customer
 router.post('/quotes/:id/email', async (req, res) => {
   const db = req.app.locals.db;
-  const { subject, body } = req.body;
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/quotes');
+
+  const subject = clip(req.body.subject, 180);
+  const body = clip(req.body.body, 5000);
   const quote = db.prepare(`
-    SELECT q.*, c.email AS customer_email, c.name AS customer_name
+    SELECT q.*, COALESCE(q.submitted_email, c.email) AS customer_email,
+           COALESCE(q.submitted_name, c.name) AS customer_name
     FROM quotes q JOIN customers c ON c.id = q.customer_id WHERE q.id = ?
-  `).get(req.params.id);
+  `).get(id);
 
   if (!quote) return res.redirect('/admin/quotes');
+  if (!subject || !body) return res.redirect(`/admin/quotes/${quote.id}`);
 
-  // Log the email attempt
   const emailLog = db.prepare(`
     INSERT INTO email_log (quote_id, recipient, subject, body, status) VALUES (?, ?, ?, ?, ?)
   `);
@@ -259,9 +277,9 @@ router.post('/quotes/:id/email', async (req, res) => {
       await transporter.sendMail({
         from: process.env.EMAIL_FROM || 'noreply@treegrows.co.za',
         to: quote.customer_email,
-        subject: subject || `Tree Grows — Quote ${quote.reference}`,
+        subject,
         text: body,
-        html: `<p>Dear ${quote.customer_name},</p><p>${body.replace(/\n/g, '<br>')}</p><p>Kind regards,<br>Tree Grows Ltd</p>`,
+        html: `<p>Dear ${escapeHtml(quote.customer_name)},</p><p>${escapeHtml(body).replace(/\n/g, '<br>')}</p><p>Kind regards,<br>Tree Grows Ltd</p>`,
       });
       emailLog.run(quote.id, quote.customer_email, subject, body, 'sent');
     } catch (err) {
@@ -280,30 +298,29 @@ router.post('/quotes/:id/email', async (req, res) => {
   res.redirect(`/admin/quotes/${quote.id}`);
 });
 
-// Update estimated total
 router.post('/quotes/:id/price', (req, res) => {
   const db = req.app.locals.db;
-  const { total_estimated } = req.body;
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/quotes');
+  const total = Number.parseFloat(req.body.total_estimated);
+  const amount = Number.isFinite(total) && total >= 0 ? Math.min(total, 100000000) : 0;
 
   db.prepare('UPDATE quotes SET total_estimated = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-    .run(parseFloat(total_estimated) || 0, req.params.id);
+    .run(amount, id);
 
   db.prepare(`
     INSERT INTO quote_activity (quote_id, user_id, user_name, action_type, description, new_value)
     VALUES (?, ?, ?, 'price_updated', ?, ?)
-  `).run(req.params.id, req.session.user.id, req.session.user.name,
-    `Estimated total updated to R${parseFloat(total_estimated).toFixed(2)}`,
-    total_estimated);
+  `).run(id, req.session.user.id, req.session.user.name,
+    `Estimated total updated to R${amount.toFixed(2)}`,
+    String(amount));
 
-  res.redirect(`/admin/quotes/${req.params.id}`);
+  res.redirect(`/admin/quotes/${id}`);
 });
 
-// ════════════════════════════════════════
-//  CUSTOMERS
-// ════════════════════════════════════════
 router.get('/customers', (req, res) => {
   const db = req.app.locals.db;
-  const { search } = req.query;
+  const search = clip(req.query.search, 80);
 
   let sql = `
     SELECT c.*, COUNT(q.id) AS quote_count,
@@ -313,8 +330,8 @@ router.get('/customers', (req, res) => {
   `;
   const params = [];
   if (search) {
-    sql += ' WHERE c.name LIKE ? OR c.email LIKE ? OR c.phone LIKE ? OR c.company LIKE ?';
-    const term = `%${search}%`;
+    sql += " WHERE c.name LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR c.phone LIKE ? ESCAPE '\\' OR c.company LIKE ? ESCAPE '\\'";
+    const term = likeTerm(search);
     params.push(term, term, term, term);
   }
   sql += ' GROUP BY c.id ORDER BY c.created_at DESC';
@@ -329,9 +346,52 @@ router.get('/customers', (req, res) => {
   });
 });
 
+router.post('/customers/:id/anonymise', requireRole('admin', 'manager'), (req, res) => {
+  const db = req.app.locals.db;
+  const id = parseId(req.params.id);
+  const customer = id ? db.prepare('SELECT id FROM customers WHERE id = ?').get(id) : null;
+  if (!customer) return res.redirect('/admin/customers');
+
+  db.transaction(() => {
+    db.prepare(`
+      UPDATE customers SET
+        name = 'Deleted customer',
+        email = ?,
+        phone = NULL,
+        company = NULL,
+        address = NULL,
+        notes = NULL,
+        marketing_consent = 0,
+        marketing_consent_at = NULL,
+        anonymised_at = CURRENT_TIMESTAMP,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(`deleted-${customer.id}@invalid.local`, customer.id);
+
+    db.prepare(`
+      UPDATE quotes SET
+        delivery_address = NULL,
+        submitted_name = 'Deleted customer',
+        submitted_email = ?,
+        submitted_phone = NULL,
+        submitted_company = NULL,
+        customer_notes = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE customer_id = ?
+    `).run(`deleted-${customer.id}@invalid.local`, customer.id);
+
+    const quoteIds = db.prepare('SELECT id FROM quotes WHERE customer_id = ?').all(customer.id).map(q => q.id);
+    const clearEmail = db.prepare('UPDATE email_log SET recipient = ? WHERE quote_id = ?');
+    quoteIds.forEach(qid => clearEmail.run(`deleted-${customer.id}@invalid.local`, qid));
+  })();
+
+  res.redirect(`/admin/customers/${customer.id}`);
+});
+
 router.get('/customers/:id', (req, res) => {
   const db = req.app.locals.db;
-  const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id);
+  const id = parseId(req.params.id);
+  const customer = id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(id) : null;
   if (!customer) return res.redirect('/admin/customers');
 
   const quotes = db.prepare(`
@@ -347,12 +407,11 @@ router.get('/customers/:id', (req, res) => {
   });
 });
 
-// ════════════════════════════════════════
-//  PRODUCTS (Admin CRUD)
-// ════════════════════════════════════════
 router.get('/products', (req, res) => {
   const db = req.app.locals.db;
-  const { search, source, notice } = req.query;
+  const search = clip(req.query.search, 80);
+  const source = ['custom', 'amrod'].includes(req.query.source) ? req.query.source : '';
+  const notice = clip(req.query.notice, 200) || null;
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const perPage = 50;
 
@@ -360,8 +419,8 @@ router.get('/products', (req, res) => {
   const params = [];
   if (source) { where += ' AND p.source = ?'; params.push(source); }
   if (search) {
-    where += ' AND (p.name LIKE ? OR p.external_code LIKE ? OR c.name LIKE ?)';
-    const term = `%${search}%`;
+    where += " AND (p.name LIKE ? ESCAPE '\\' OR p.external_code LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')";
+    const term = likeTerm(search);
     params.push(term, term, term);
   }
 
@@ -382,12 +441,11 @@ router.get('/products', (req, res) => {
     title: 'Products',
     products, categories, total, page, perPage,
     filters: { search: search || '', source: source || '' },
-    notice: notice || null,
+    notice,
     amrod: amrodSync.status(db),
   });
 });
 
-// Start a full Amrod catalogue sync in the background (progress shows on the products page)
 router.post('/integrations/amrod/sync', requireRole('admin', 'manager'), (req, res) => {
   const db = req.app.locals.db;
   const status = amrodSync.status(db);
@@ -397,6 +455,27 @@ router.post('/integrations/amrod/sync', requireRole('admin', 'manager'), (req, r
   amrodSync.runFullSync(db).catch(err => console.error(`[amrod] manual sync failed: ${err.message}`));
   res.redirect('/admin/products?notice=' + encodeURIComponent('Amrod sync started. Refresh this page in a minute or two to see the result.'));
 });
+
+function productPayload(body) {
+  const name = clip(body.name, 180);
+  const categoryId = parseId(body.category_id);
+  const slugSource = clip(body.slug, 180) || name;
+  const slug = slugSource.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  return {
+    name,
+    categoryId,
+    slug,
+    short_description: clip(body.short_description, 300),
+    description: clip(body.description, 5000),
+    min_quantity: parsePositiveInt(body.min_quantity, { min: 1, max: 100000, fallback: 1 }),
+    branding_methods: JSON.stringify(clip(body.branding_methods, 500).split(',').map(s => s.trim()).filter(Boolean).slice(0, 30)),
+    colours: JSON.stringify(clip(body.colours, 500).split(',').map(s => s.trim()).filter(Boolean).slice(0, 50)),
+    sizes: JSON.stringify(clip(body.sizes, 500).split(',').map(s => s.trim()).filter(Boolean).slice(0, 50)),
+    price_from: Math.max(Number.parseFloat(body.price_from) || 0, 0),
+    featured: body.featured ? 1 : 0,
+    active: body.active !== undefined ? (body.active ? 1 : 0) : 1,
+  };
+}
 
 router.get('/products/new', requireRole('admin', 'manager'), (req, res) => {
   const db = req.app.locals.db;
@@ -410,23 +489,19 @@ router.get('/products/new', requireRole('admin', 'manager'), (req, res) => {
 
 router.post('/products', requireRole('admin', 'manager'), (req, res) => {
   const db = req.app.locals.db;
-  const { name, category_id, slug, short_description, description, min_quantity,
-    branding_methods, colours, sizes, price_from, featured } = req.body;
-
-  const productSlug = slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const payload = productPayload(req.body);
+  if (!payload.name || !payload.categoryId || !payload.slug) {
+    return res.redirect('/admin/products/new');
+  }
 
   db.prepare(`
     INSERT INTO products (category_id, name, slug, short_description, description,
       min_quantity, branding_methods, colours, sizes, price_from, featured)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    category_id, name, productSlug, short_description || '', description || '',
-    parseInt(min_quantity) || 1,
-    JSON.stringify((branding_methods || '').split(',').map(s => s.trim()).filter(Boolean)),
-    JSON.stringify((colours || '').split(',').map(s => s.trim()).filter(Boolean)),
-    JSON.stringify((sizes || '').split(',').map(s => s.trim()).filter(Boolean)),
-    parseFloat(price_from) || 0,
-    featured ? 1 : 0
+    payload.categoryId, payload.name, payload.slug, payload.short_description, payload.description,
+    payload.min_quantity, payload.branding_methods, payload.colours, payload.sizes,
+    payload.price_from, payload.featured
   );
 
   res.redirect('/admin/products');
@@ -434,12 +509,14 @@ router.post('/products', requireRole('admin', 'manager'), (req, res) => {
 
 router.get('/products/:id/edit', requireRole('admin', 'manager'), (req, res) => {
   const db = req.app.locals.db;
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
+  const id = parseId(req.params.id);
+  const product = id ? db.prepare('SELECT * FROM products WHERE id = ?').get(id) : null;
   if (!product) return res.redirect('/admin/products');
 
-  product.branding_methods = JSON.parse(product.branding_methods || '[]');
-  product.colours = JSON.parse(product.colours || '[]');
-  product.sizes = JSON.parse(product.sizes || '[]');
+  const { safeJsonArray } = require('../lib/security');
+  product.branding_methods = safeJsonArray(product.branding_methods);
+  product.colours = safeJsonArray(product.colours);
+  product.sizes = safeJsonArray(product.sizes);
 
   const categories = db.prepare('SELECT * FROM categories ORDER BY sort_order').all();
   res.render('admin/product-form', {
@@ -451,8 +528,12 @@ router.get('/products/:id/edit', requireRole('admin', 'manager'), (req, res) => 
 
 router.post('/products/:id', requireRole('admin', 'manager'), (req, res) => {
   const db = req.app.locals.db;
-  const { name, category_id, slug, short_description, description, min_quantity,
-    branding_methods, colours, sizes, price_from, featured, active } = req.body;
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/products');
+  const payload = productPayload(req.body);
+  if (!payload.name || !payload.categoryId || !payload.slug) {
+    return res.redirect(`/admin/products/${id}/edit`);
+  }
 
   db.prepare(`
     UPDATE products SET category_id=?, name=?, slug=?, short_description=?, description=?,
@@ -460,24 +541,15 @@ router.post('/products/:id', requireRole('admin', 'manager'), (req, res) => {
       updated_at=CURRENT_TIMESTAMP
     WHERE id=?
   `).run(
-    category_id, name, slug,
-    short_description || '', description || '',
-    parseInt(min_quantity) || 1,
-    JSON.stringify((branding_methods || '').split(',').map(s => s.trim()).filter(Boolean)),
-    JSON.stringify((colours || '').split(',').map(s => s.trim()).filter(Boolean)),
-    JSON.stringify((sizes || '').split(',').map(s => s.trim()).filter(Boolean)),
-    parseFloat(price_from) || 0,
-    featured ? 1 : 0,
-    active !== undefined ? (active ? 1 : 0) : 1,
-    req.params.id
+    payload.categoryId, payload.name, payload.slug,
+    payload.short_description, payload.description,
+    payload.min_quantity, payload.branding_methods, payload.colours, payload.sizes,
+    payload.price_from, payload.featured, payload.active, id
   );
 
   res.redirect('/admin/products');
 });
 
-// ════════════════════════════════════════
-//  STAFF MANAGEMENT (admin only)
-// ════════════════════════════════════════
 router.get('/staff', requireRole('admin'), (req, res) => {
   const db = req.app.locals.db;
   const staff = db.prepare('SELECT id, username, name, email, role, active, last_login, created_at FROM users ORDER BY role, name').all();
@@ -485,44 +557,118 @@ router.get('/staff', requireRole('admin'), (req, res) => {
     user: req.session.user,
     title: 'Staff Management',
     staff,
+    error: clip(req.query.error, 160) || null,
   });
 });
 
 router.post('/staff', requireRole('admin'), (req, res) => {
   const db = req.app.locals.db;
-  const { username, password, name, email, role } = req.body;
+  const username = clip(req.body.username, 40);
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const name = clip(req.body.name, 120);
+  const email = req.body.email ? isEmail(req.body.email) : null;
+  const role = STAFF_ROLES.has(req.body.role) ? req.body.role : 'staff';
 
-  if (!username || !password || !name) {
-    return res.redirect('/admin/staff?error=All+fields+required');
+  if (!USERNAME_RE.test(username) || !name) {
+    return res.redirect('/admin/staff?error=' + encodeURIComponent('Enter a valid username and name.'));
+  }
+  const problem = passwordProblem(password, username);
+  if (problem) return res.redirect('/admin/staff?error=' + encodeURIComponent(problem));
+  if (req.body.email && !email) {
+    return res.redirect('/admin/staff?error=' + encodeURIComponent('Enter a valid email address.'));
   }
 
   const hash = bcrypt.hashSync(password, 12);
   try {
     db.prepare('INSERT INTO users (username, password_hash, name, email, role) VALUES (?, ?, ?, ?, ?)')
-      .run(username, hash, name, email || null, role || 'staff');
+      .run(username, hash, name, email, role);
   } catch (e) {
-    return res.redirect('/admin/staff?error=Username+already+exists');
+    return res.redirect('/admin/staff?error=' + encodeURIComponent('Username already exists.'));
   }
   res.redirect('/admin/staff');
 });
 
 router.post('/staff/:id/toggle', requireRole('admin'), (req, res) => {
   const db = req.app.locals.db;
-  const user = db.prepare('SELECT active FROM users WHERE id = ?').get(req.params.id);
-  if (user) {
-    db.prepare('UPDATE users SET active = ? WHERE id = ?').run(user.active ? 0 : 1, req.params.id);
+  const id = parseId(req.params.id);
+  if (!id) return res.redirect('/admin/staff');
+  if (id === req.session.user.id) {
+    return res.redirect('/admin/staff?error=' + encodeURIComponent('You cannot disable your own account.'));
   }
+
+  const user = db.prepare('SELECT id, role, active FROM users WHERE id = ?').get(id);
+  if (!user) return res.redirect('/admin/staff');
+
+  if (user.active && user.role === 'admin') {
+    const otherAdmins = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1 AND id != ?").get(id).c;
+    if (!otherAdmins) {
+      return res.redirect('/admin/staff?error=' + encodeURIComponent('Keep at least one active admin account.'));
+    }
+  }
+
+  db.prepare('UPDATE users SET active = ?, session_epoch = COALESCE(session_epoch, 0) + 1 WHERE id = ?')
+    .run(user.active ? 0 : 1, id);
   res.redirect('/admin/staff');
 });
 
 router.post('/staff/:id/password', requireRole('admin'), (req, res) => {
   const db = req.app.locals.db;
-  const { password } = req.body;
-  if (password && password.length >= 6) {
-    const hash = bcrypt.hashSync(password, 12);
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, req.params.id);
-  }
+  const id = parseId(req.params.id);
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const user = id ? db.prepare('SELECT id, username FROM users WHERE id = ?').get(id) : null;
+  if (!user) return res.redirect('/admin/staff');
+
+  const problem = passwordProblem(password, user.username);
+  if (problem) return res.redirect('/admin/staff?error=' + encodeURIComponent(problem));
+
+  const hash = bcrypt.hashSync(password, 12);
+  db.prepare('UPDATE users SET password_hash = ?, session_epoch = COALESCE(session_epoch, 0) + 1, failed_logins = 0, locked_until = NULL WHERE id = ?')
+    .run(hash, id);
   res.redirect('/admin/staff');
+});
+
+router.get('/privacy-requests', requireRole('admin', 'manager'), (req, res) => {
+  const db = req.app.locals.db;
+  const requests = db.prepare(`
+    SELECT p.*, u.name AS handled_name
+    FROM privacy_requests p
+    LEFT JOIN users u ON u.id = p.handled_by
+    ORDER BY CASE p.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, p.created_at DESC
+  `).all();
+
+  res.render('admin/privacy-requests', {
+    user: req.session.user,
+    title: 'Privacy Requests',
+    requests,
+  });
+});
+
+router.post('/privacy-requests/:id/status', requireRole('admin', 'manager'), (req, res) => {
+  const db = req.app.locals.db;
+  const id = parseId(req.params.id);
+  const status = req.body.status;
+  if (!id || !['new', 'in_progress', 'completed'].includes(status)) {
+    return res.redirect('/admin/privacy-requests');
+  }
+
+  const request = db.prepare('SELECT * FROM privacy_requests WHERE id = ?').get(id);
+  if (!request) return res.redirect('/admin/privacy-requests');
+
+  db.prepare(`
+    UPDATE privacy_requests
+    SET status = ?, handled_by = ?, handled_at = CASE WHEN ? = 'completed' THEN CURRENT_TIMESTAMP ELSE handled_at END
+    WHERE id = ?
+  `).run(status, req.session.user.id, status, request.id);
+
+  if (status === 'completed' && request.request_type === 'marketing') {
+    db.prepare(`
+      UPDATE customers
+      SET marketing_consent = 0, marketing_consent_at = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE email = ?
+    `).run(request.email);
+  }
+
+  res.redirect('/admin/privacy-requests');
 });
 
 module.exports = router;

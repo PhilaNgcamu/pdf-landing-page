@@ -59,7 +59,12 @@
       var notes = document.getElementById('optNotes').value.trim();
 
       window.TGBasket.addItem({
-        product_id: product.id, product_name: product.name, quantity: qty,
+        product_id: product.id, product_name: product.name, slug: product.slug,
+        product_code: product.external_code || null,
+        image_url: product.image_url || null,
+        unit_price: product.price_from || null,
+        min_quantity: product.min_quantity || 1,
+        quantity: qty,
         colour: colour ? colour.value : null, size: size ? size.value : null,
         branding_method: branding ? branding.value : null, notes: notes || null,
       });

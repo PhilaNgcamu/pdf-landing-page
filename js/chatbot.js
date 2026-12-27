@@ -1,12 +1,8 @@
-// Tree Grows AI Assistant — powered by Gemini
-// API key is loaded from the server proxy (/api/chat) or from config.js for static hosting
+// Tree Grows AI Assistant — messages go through the server proxy so the API key stays hidden
 (function () {
   'use strict';
 
-  // Config: server proxy is preferred (key stays hidden), static fallback reads from TG_CONFIG
-  var USE_PROXY = true;
   var PROXY_URL = '/api/chat';
-  var DIRECT_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
   var chatHistory = [];
   var isOpen = false;
@@ -24,48 +20,16 @@
     'Contact: WhatsApp 067 162 5266, email treegrowsltd@gmail.com. Physical address: 7467 Phase 2 Khedive Street, Braamfischerville, Johannesburg, Gauteng, 1875. Company: Tree Grows (Pty) Ltd, Reg. No. 2019/017418/07.\n\n' +
     'Keep answers short (2-3 sentences max). Be warm and professional. Use Rands (R) for prices. If asked about specific pricing, give the "from" price and explain final price depends on quantity, branding method, and customisation. Always encourage them to request a free quote. If asked something unrelated to Tree Grows, politely redirect.';
 
-  function getApiKey() {
-    return (window.TG_CONFIG && window.TG_CONFIG.GEMINI_API_KEY) || null;
-  }
-
   function callGemini(messages, callback) {
-    if (USE_PROXY) {
-      // Try server proxy first (key stays server-side)
-      fetch(PROXY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: messages, systemPrompt: systemPrompt }),
-      })
-      .then(function (r) {
-        if (!r.ok) throw new Error('proxy-fail');
-        return r.json();
-      })
-      .then(callback)
-      .catch(function () {
-        // Fallback to direct call if proxy unavailable (GitHub Pages)
-        callGeminiDirect(messages, callback);
-      });
-    } else {
-      callGeminiDirect(messages, callback);
-    }
-  }
-
-  function callGeminiDirect(messages, callback) {
-    var key = getApiKey();
-    if (!key) {
-      callback({ error: true });
-      return;
-    }
-    fetch(DIRECT_URL + '?key=' + key, {
+    fetch(PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: messages,
-        generationConfig: { maxOutputTokens: 256, temperature: 0.7 },
-      }),
+      body: JSON.stringify({ messages: messages }),
     })
-    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (!r.ok) throw new Error('proxy-fail');
+      return r.json();
+    })
     .then(callback)
     .catch(function () { callback({ error: true }); });
   }
@@ -182,13 +146,16 @@
     var sendBtn = document.getElementById('tgChatSend');
     sendBtn.disabled = true;
 
-    chatHistory.push({ role: 'user', parts: [{ text: text }] });
+    chatHistory.push({ role: 'user', parts: [{ text: text.slice(0, 1000) }] });
+    if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
 
     callGemini(chatHistory, function (data) {
       typingEl.remove();
       var reply = 'Sorry, I couldn\'t process that. Please try again!';
       if (data.error) {
         reply = 'I\'m having trouble connecting. Please try again in a moment.';
+      } else if (data.reply) {
+        reply = data.reply;
       } else if (data.candidates && data.candidates[0] && data.candidates[0].content) {
         reply = data.candidates[0].content.parts[0].text;
       }

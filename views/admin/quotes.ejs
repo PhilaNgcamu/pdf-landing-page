@@ -28,6 +28,7 @@
       <a href="/admin/quotes" class="btn btn-sm">Clear</a>
     </form>
   </div>
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -46,7 +47,7 @@
         <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:2rem">No quotes match your filters.</td></tr>
       <% } %>
       <% quotes.forEach(q => { %>
-      <tr style="cursor:pointer" onclick="location.href='/admin/quotes/<%= q.id %>'">
+      <tr style="cursor:pointer" data-href="/admin/quotes/<%= q.id %>">
         <td><strong><%= q.reference %></strong></td>
         <td><%= q.customer_name %></td>
         <td style="font-size:.85rem"><%= q.customer_email %></td>
@@ -59,6 +60,7 @@
       <% }) %>
     </tbody>
   </table>
+  </div>
 
   <% if (total > perPage) { %>
   <div class="pagination">

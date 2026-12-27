@@ -14,7 +14,7 @@
             <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:2rem">No quotes from this customer.</td></tr>
           <% } %>
           <% quotes.forEach(q => { %>
-          <tr style="cursor:pointer" onclick="location.href='/admin/quotes/<%= q.id %>'">
+          <tr style="cursor:pointer" data-href="/admin/quotes/<%= q.id %>">
             <td><strong><%= q.reference %></strong></td>
             <td><span class="badge badge-<%= q.status %>"><%= q.status.replace(/_/g,' ') %></span></td>
             <td><span class="badge badge-<%= q.priority %>"><%= q.priority %></span></td>
@@ -45,8 +45,25 @@
         <% } %>
         <div class="info-row"><span class="info-label">Since</span><span class="info-value"><%= new Date(customer.created_at).toLocaleDateString('en-ZA') %></span></div>
         <div class="info-row"><span class="info-label">Total Quotes</span><span class="info-value"><%= quotes.length %></span></div>
+        <div class="info-row"><span class="info-label">Marketing consent</span><span class="info-value"><%= customer.marketing_consent ? 'Yes' : 'No' %></span></div>
+        <div class="info-row"><span class="info-label">Privacy notice</span><span class="info-value"><%= customer.privacy_accepted_at ? new Date(customer.privacy_accepted_at).toLocaleDateString('en-ZA') : 'Not recorded' %></span></div>
+        <% if (customer.anonymised_at) { %>
+        <div class="info-row"><span class="info-label">Anonymised</span><span class="info-value"><%= new Date(customer.anonymised_at).toLocaleDateString('en-ZA') %></span></div>
+        <% } %>
       </div>
     </div>
+    <% if ((user.role === 'admin' || user.role === 'manager') && !customer.anonymised_at) { %>
+    <div class="panel">
+      <div class="panel-header">POPIA deletion</div>
+      <div class="panel-body">
+        <p style="font-size:.85rem;color:#475569;margin-bottom:.75rem">Remove this customer’s name, contact details, and delivery address. Quote history stays for business records, without those personal details.</p>
+        <form method="POST" action="/admin/customers/<%= customer.id %>/anonymise" data-confirm="Anonymise this customer’s personal information?">
+          <%- include('csrf') %>
+          <button type="submit" class="btn btn-sm btn-danger">Anonymise personal information</button>
+        </form>
+      </div>
+    </div>
+    <% } %>
   </div>
 </div>
 
